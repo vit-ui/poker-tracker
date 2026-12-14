@@ -412,7 +412,7 @@ func (b *Bot) renderGames(chat int64, id int, f gameFilter, stats bool) {
 					return
 				}
 			case "help":
-				send(b.tg, chat, helpText("stats"))
+				b.helpPage(chat, 0, "stats")
 				return
 			case "graph", "balance":
 				b.graph(chat, games, f.window, d == "balance")

@@ -94,6 +94,8 @@ Filter /games and /stats by cash, spins or mtt, wins, losses or even, stake NL2 
 
 Use /limits to see the poker-day countdown, remaining daily limits, current tables, drawdown and streaks. The enforcement streak includes tournaments. The cash-only streak is shown separately. /config opens settings, /paths shows collection diagnostics, /notify previews sample messages and /version displays installed versions. Under /hardstop, choosing a duration under Lock immediately activates the lock.
 
+Browse /help by category or use /help games for the syntax, defaults, examples and related commands. Unknown commands can suggest a correction without executing it.
+
 Cash sessions appear after **2 minutes 30 seconds without a table-file update**,
 including updates while sitting out. Session-loss warnings and hard stops still
 work immediately, per hand. For satellites and zero-buy-in tournaments, answer

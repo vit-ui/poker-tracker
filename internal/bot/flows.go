@@ -232,7 +232,7 @@ func (b *Bot) runCommandAction(chatID int64, messageID int, token string) {
 	case "export":
 		b.handleExportCommand(chatID)
 	case "help":
-		send(b.tg, chatID, helpText(""))
+		b.helpPage(chatID, 0, "")
 	}
 }
 

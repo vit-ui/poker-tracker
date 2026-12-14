@@ -25,7 +25,7 @@ func (b *Bot) confirmStorageReset(chatID int64) {
 	text := "Reset " + destination + "? This empties cash sessions, tournaments, and the bankroll ledger. A recovery snapshot is saved on the storage machine. Close PokerStars and keep the poker PC connected before confirming."
 	b.storageResetMessageID = b.showMenu(chatID, 0, text, [][]tgbotapi.InlineKeyboardButton{
 		menuRow("Reset history", "storage:reset:yes"),
-		menuRow("Cancel", "storage:reset:no"),
+		menuRow("Cancel", "storage:reset:no"), menuRow("Help", "help:storage"),
 	})
 }
 

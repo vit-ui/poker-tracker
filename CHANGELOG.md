@@ -5,6 +5,8 @@ entries below use the version labels in effect when those changes shipped.
 
 ## Unreleased
 
+- Expand /help with categories, complete argument guidance and contextual help buttons.
+
 - Add /limits, /version, configuration and collection details, manual lock buttons and notification previews.
 
 - Replace /lastsession with /games, add rolling status periods, expand /stats and support confirmed tournament corrections.

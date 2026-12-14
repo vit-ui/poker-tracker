@@ -582,7 +582,7 @@ func (b *Bot) handleCallback(cb *tgbotapi.CallbackQuery) {
 	}
 	switch {
 	case strings.HasPrefix(data, "help:"):
-		send(b.tg, chatID, helpText(strings.TrimPrefix(data, "help:")))
+		b.helpPage(chatID, 0, strings.TrimPrefix(data, "help:"))
 	case data == "bankroll":
 		b.bankroll(chatID, "")
 	case data == "preview":
@@ -629,6 +629,13 @@ func (b *Bot) handleCallback(cb *tgbotapi.CallbackQuery) {
 
 func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 	chatID := msg.Chat.ID
+	if strings.TrimSpace(msg.CommandArguments()) != "" {
+		switch msg.Command() {
+		case "menu", "status", "version", "pending", "limits", "config", "notify", "alerts", "schedule", "paths", "credentials":
+			send(b.tg, chatID, "/"+msg.Command()+" takes no arguments. See /help "+msg.Command())
+			return
+		}
+	}
 	switch msg.Command() {
 	case "update":
 		b.handleUpdateCommand(chatID, msg.CommandArguments())
@@ -693,6 +700,8 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 	case "config":
 		b.limits(chatID, true)
 	case "help":
-		send(b.tg, chatID, helpText(msg.CommandArguments()))
+		b.helpPage(chatID, 0, msg.CommandArguments())
+	default:
+		b.unknown(chatID, msg.Command())
 	}
 }

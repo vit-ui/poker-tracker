@@ -353,6 +353,8 @@ Filter before taking the newest games. Sort by stored date and stable identity. 
 
 Read active table and scan state through worker operations. Display both the enforcement streak and cash-only streak without changing rule evaluation. Version checks and previews must have no update or enforcement side effects.
 
+Keep command help, direct handlers and menu actions aligned. Cover commands with no arguments explicitly and keep the internal startup command hidden.
+
 ## Commits
 
 - Install Commitizen, Gitleaks, and Lefthook, then run `lefthook install`.

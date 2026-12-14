@@ -107,6 +107,20 @@ func TestStatusAndGraph(t *testing.T) {
 	}
 }
 
+func TestRegisteredHelpCoverage(t *testing.T) {
+	for _, cmd := range commandList {
+		text := helpText(cmd.name)
+		if !strings.Contains(text, "/"+cmd.name) || strings.Contains(text, "\n"+"/lastsession") || strings.Contains(text, "\\n") || len([]rune(text)) > 4096 || cmd.name == "start" {
+			t.Errorf("%s: %s", cmd.name, text)
+		}
+	}
+	for _, name := range []string{"version", "limits", "status", "menu", "pending", "paths", "schedule", "notify", "config", "credentials", "alerts"} {
+		if !strings.Contains(helpText(name), "takes no arguments") {
+			t.Error(name)
+		}
+	}
+}
+
 func TestAverageCents(t *testing.T) {
 	for _, tc := range []struct {
 		total money.Cents

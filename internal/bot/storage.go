@@ -65,6 +65,10 @@ func (b *Bot) handleStorageCommand(chatID int64, args string) {
 		send(b.tg, chatID, fmt.Sprintf("Unknown storage %q. %s", first, storageUsage))
 		return
 	}
+	if target == "sqlite" && len(strings.Fields(args)) != 1 {
+		send(b.tg, chatID, storageUsage)
+		return
+	}
 	if target == current {
 		send(b.tg, chatID, "Already using "+backendLabel(current)+" — nothing changed.")
 		return
@@ -132,7 +136,7 @@ func (b *Bot) prepareAndConfirmSwitch(chatID int64, target, sheetArg string) {
 		len(snap.CashSessions), len(snap.Tournaments), len(snap.Ledger), bankrollCents)
 	ps.messageID = b.showMenu(chatID, 0, text, [][]tgbotapi.InlineKeyboardButton{
 		menuRow("Migrate", "storage:yes"),
-		menuRow("Cancel", "storage:no"),
+		menuRow("Cancel", "storage:no"), menuRow("Help", "help:storage"),
 	})
 	if ps.messageID == 0 {
 		closeStore(ps.dst)
