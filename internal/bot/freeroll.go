@@ -37,7 +37,7 @@ func (b *Bot) beginFreerollBuyInEntry(chatID int64, messageID int, tournamentID 
 func (b *Bot) handleFreerollBuyInReply(chatID int64, text string) {
 	amountCents, err := parsePositiveMoney(text)
 	if err != nil {
-		send(b.tg, chatID, "Invalid amount. Send the USD buy-in you paid (a positive number), or 0 isn't accepted here — tap 🆓 Free on the question instead.")
+		send(b.tg, chatID, "Enter a positive USD amount. For a free entry, tap Free.")
 		return
 	}
 	tournamentID := b.field
@@ -47,16 +47,17 @@ func (b *Bot) handleFreerollBuyInReply(chatID int64, text string) {
 }
 
 func (b *Bot) recordFreerollEntry(chatID int64, messageID int, tournamentID string, buyInCents money.Cents) {
+	b.closeMenu(chatID, messageID)
 	b.queueTournamentAnswer(storage.TournamentAnswer{
 		TournamentID: tournamentID, Reason: config.PendingFreerollBuyin, TotalCostCents: buyInCents,
 	}, func(result storage.OperationResult) {
 		if result.Err != nil {
 			slog.Error("recording resolved freeroll", "err", result.Err)
-			send(b.tg, chatID, "Something went wrong. Check logs.")
+			b.receipt(chatID, messageID, "Could not save the entry. Check /pending.")
 			return
 		}
 		if !result.Found {
-			send(b.tg, chatID, "Already resolved.")
+			b.receipt(chatID, messageID, "Already resolved.")
 			return
 		}
 		var text string
@@ -66,9 +67,7 @@ func (b *Bot) recordFreerollEntry(chatID int64, messageID int, tournamentID stri
 			text = fmt.Sprintf("✅ Logged — buy-in $%s.\nNet: %s", buyInCents, FormatSignedUSD(result.NetCents))
 		}
 		text += fmt.Sprintf("\nBankroll: $%s", result.BankrollCents)
-		edit := tgbotapi.NewEditMessageTextAndMarkup(chatID, messageID, text, emptyKeyboard)
-		if _, err := b.tg.Send(edit); err != nil {
-			slog.Error("editing telegram message", "err", err)
-		}
+		b.receipt(chatID, messageID, text)
+		b.offerNext(false)
 	})
 }

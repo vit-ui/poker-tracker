@@ -300,3 +300,35 @@ func TestMixedFileOfficialSummarySupersedesPendingRecovery(t *testing.T) {
 		t.Fatalf("ledger = %+v, %v", ledger, err)
 	}
 }
+
+func TestConfirmedKnockoutReceipt(t *testing.T) {
+	root := t.TempDir()
+	store, err := sqlitestore.NewStore(filepath.Join(root, "tracker.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	worker, _, stop := runRecoveredWorkerWithAlerts(t, store, filepath.Join(root, "config.json"), time.Hour, make(chan string, 10))
+	defer stop()
+	if err := store.UpdateTournamentHandStats(rounderID, 15, 10, 30, 125, true); err != nil {
+		t.Fatal(err)
+	}
+	bountyCents, payoutCents := money.Cents(125), money.Cents(300)
+	pending := config.PendingTournament{Reason: config.PendingMissingResult, Historical: true, BountyCents: &bountyCents, Tournament: parsers.Tournament{TournamentID: rounderID, Date: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC), ResultHandID: "90001", Type: "mtt", FinishPos: 1}, Recovery: &parsers.TournamentFinish{HandID: "90001"}}
+	if err := config.SavePendingTournaments(filepath.Join(root, "pending_tournaments.json"), []config.PendingTournament{pending}); err != nil {
+		t.Fatal(err)
+	}
+	answer := storage.TournamentAnswer{Reason: config.PendingMissingResult, TournamentID: rounderID, HandID: "90001", TotalCostCents: 250, PayoutCents: &payoutCents}
+	for _, first := range []bool{true, false} {
+		reply := make(chan storage.OperationResult, 1)
+		worker.Operations <- storage.Operation{TournamentAnswer: &answer, Reply: reply}
+		got := <-reply
+		if got.Err != nil || got.Found != first || first && (got.BountyCents != 125 || got.NetCents != 175) {
+			t.Fatal(got)
+		}
+	}
+	rows, err := store.GetLedgerEntriesSince(time.Time{})
+	if err != nil || len(rows) != 1 || rows[0].AmountCents != 175 {
+		t.Fatal(rows, err)
+	}
+}

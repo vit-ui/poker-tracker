@@ -37,10 +37,15 @@ var commandList = []struct {
 	{"schedule", "Set your poker day start hour."},
 	{"notify", "Choose which summaries and alerts the bot sends."},
 	{"config", "List configuration commands."},
+	{"pending", "Review unanswered live tournament questions."},
 	{"help", "Show this help, or details on one command."},
 }
 
 var commandHelp = map[string]string{
+	"pending": `Live tournament questions
+
+/pending opens the list of live tournaments awaiting an answer. Select a tournament to confirm a result, entry cost or ticket. Bounties are automatic. Enter cash prize before deducting entry cost and include re-entries in cost. Use Review next to continue. Questions remain after buttons expire.
+For historical imports use /scan last. See also /games.`,
 	"help": `Help
 
 /help — list all commands

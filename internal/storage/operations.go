@@ -3,6 +3,7 @@ package storage
 import (
 	"github.com/vit-ui/self-tracker/internal/config"
 	"github.com/vit-ui/self-tracker/internal/money"
+	"github.com/vit-ui/self-tracker/internal/parsers"
 )
 
 type TournamentAnswer struct {
@@ -15,6 +16,7 @@ type TournamentAnswer struct {
 }
 
 type Operation struct {
+	ReadProgress               bool
 	TournamentAnswer           *TournamentAnswer
 	ScanPath                   string
 	ScanAttachment             string
@@ -35,6 +37,9 @@ type Operation struct {
 }
 
 type OperationResult struct {
+	Scanning          bool
+	ActiveCash        []parsers.CashSession
+	BountyCents       money.Cents
 	Scan              ScanTally
 	Updates           config.CollectorUpdates
 	CollectorSettings config.CollectorSettingsState

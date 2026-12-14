@@ -137,6 +137,7 @@ func EffectiveHardstop(h Hardstop) Hardstop {
 }
 
 type Config struct {
+	LastScan      string        `json:"last_scan,omitempty"`
 	Setup         Setup         `json:"setup"`
 	Paths         Paths         `json:"paths"`
 	Alerts        Alerts        `json:"alerts"`
@@ -160,6 +161,7 @@ const (
 )
 
 type PendingTournament struct {
+	BountyCents    *money.Cents              `json:"bounty_cents,omitempty"`
 	Tournament     parsers.Tournament        `json:"tournament"`
 	Reason         string                    `json:"reason,omitempty"`
 	FirstQueuedAt  time.Time                 `json:"first_queued_at"`

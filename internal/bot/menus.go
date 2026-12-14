@@ -16,6 +16,9 @@ type menuKey struct {
 }
 
 type openMenu struct {
+	keep      bool
+	action    func(string)
+	input     func(string)
 	expires   time.Time
 	callbacks map[string]bool
 	revision  uint64
@@ -51,6 +54,7 @@ func (b *Bot) showMenu(chatID int64, messageID int, text string, rows [][]tgbota
 			}
 		}
 	}
+	menu.action, menu.input, menu.keep = nil, nil, false
 	menu.expires = time.Now().Add(menuIdleTime)
 	menu.callbacks = make(map[string]bool)
 	for _, row := range rows {
@@ -86,6 +90,7 @@ func (b *Bot) closeMenu(chatID int64, messageID int) {
 	if b.menus[key] == nil {
 		return
 	}
+	keep := b.menus[key].keep
 	delete(b.menus, key)
 	b.resetMenuPrompt(messageID)
 	if b.storageResetMessageID == messageID {
@@ -94,6 +99,10 @@ func (b *Bot) closeMenu(chatID int64, messageID int) {
 	if ps := b.pendingSwitch; ps != nil && ps.messageID == messageID {
 		closeStore(ps.dst)
 		b.pendingSwitch = nil
+	}
+	if keep {
+		b.clearKeyboard(chatID, messageID)
+		return
 	}
 	if _, err := b.tg.Request(tgbotapi.NewDeleteMessage(chatID, messageID)); err != nil {
 		slog.Error("deleting menu message", "err", err)
@@ -111,12 +120,6 @@ func (b *Bot) refreshMenuPrompt(chatID int64) {
 	if menu := b.menus[menuKey{chatID, b.menuMessageID}]; menu != nil {
 		menu.expires = time.Now().Add(menuIdleTime)
 	}
-}
-
-func menuCallback(data string) bool {
-	return strings.HasPrefix(data, "menu:") || strings.HasPrefix(data, "scan:") ||
-		strings.HasPrefix(data, "update:") || strings.HasPrefix(data, "transactions:") ||
-		strings.HasPrefix(data, "storage:")
 }
 
 func (b *Bot) acceptMenuCallback(key menuKey, data string) bool {
@@ -143,4 +146,42 @@ func (b *Bot) menuCurrent(chatID int64, messageID int, revision uint64) bool {
 	}
 	menu := b.menus[menuKey{chatID, messageID}]
 	return menu != nil && time.Now().Before(menu.expires) && menu.revision == revision
+}
+
+type buttons = [][]tgbotapi.InlineKeyboardButton
+
+func pair(labels ...string) []tgbotapi.InlineKeyboardButton {
+	var row []tgbotapi.InlineKeyboardButton
+	for i := 0; i < len(labels); i += 2 {
+		row = append(row, tgbotapi.NewInlineKeyboardButtonData(labels[i], labels[i+1]))
+	}
+	return row
+}
+
+func (b *Bot) panel(chat int64, id int, text string, rows buttons, keep bool, action func(int, string)) int {
+	id = b.showMenu(chat, id, text, rows)
+	if id != 0 {
+		m := b.menus[menuKey{chat, id}]
+		m.keep = keep
+		if action != nil {
+			m.action = func(data string) {
+				if data == "done" {
+					b.closeMenu(chat, id)
+					return
+				}
+				action(id, data)
+			}
+		}
+	}
+	return id
+}
+
+func (b *Bot) receipt(chat int64, id int, text string) {
+	delete(b.menus, menuKey{chat, id})
+	b.resetMenuPrompt(id)
+	if _, err := b.tg.Send(tgbotapi.NewEditMessageTextAndMarkup(chat, id, text, emptyKeyboard)); err != nil {
+		slog.Error("editing receipt", "err", err)
+		b.clearKeyboard(chat, id)
+		send(b.tg, chat, text)
+	}
 }

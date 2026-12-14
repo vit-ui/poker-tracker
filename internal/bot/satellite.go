@@ -7,7 +7,6 @@ import (
 	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
-
 	"github.com/vit-ui/self-tracker/internal/config"
 	"github.com/vit-ui/self-tracker/internal/money"
 	"github.com/vit-ui/self-tracker/internal/parsers"
@@ -32,14 +31,18 @@ func (b *Bot) checkPendingTournaments(now time.Time) {
 		return
 	}
 	for _, entry := range due {
-		switch entry.Reason {
-		case config.PendingFreerollBuyin:
-			b.sendFreerollBuyInMenu(entry.Tournament)
-		case config.PendingMissingResult:
-			b.sendMissingResult(entry)
-		default:
-			b.sendSatelliteMenu(entry.Tournament)
-		}
+		b.askQuestion(entry)
+	}
+}
+
+func (b *Bot) askQuestion(entry config.PendingTournament) {
+	switch entry.Reason {
+	case config.PendingFreerollBuyin:
+		b.sendFreerollBuyInMenu(entry.Tournament)
+	case config.PendingMissingResult:
+		b.sendMissingResult(entry)
+	default:
+		b.sendSatelliteMenu(entry.Tournament)
 	}
 }
 
@@ -63,25 +66,24 @@ func RecoverTicketPayout(buyInCents, netCents money.Cents) (newBuyInCents, newNe
 }
 
 func (b *Bot) resolveSatellite(chatID int64, messageID int, tournamentID string, paidCash bool) {
+	b.closeMenu(chatID, messageID)
 	b.queueTournamentAnswer(storage.TournamentAnswer{
 		TournamentID: tournamentID, Reason: config.PendingSatellite, Ticket: !paidCash,
 	}, func(result storage.OperationResult) {
 		if result.Err != nil {
 			slog.Error("recording resolved satellite", "err", result.Err)
-			send(b.tg, chatID, "Something went wrong. Check logs.")
+			b.receipt(chatID, messageID, "Could not save the entry. Check /pending.")
 			return
 		}
 		if !result.Found {
-			send(b.tg, chatID, "Already resolved.")
+			b.receipt(chatID, messageID, "Already resolved.")
 			return
 		}
 		text := "✅ Logged as cash entry."
 		if !paidCash {
 			text = "✅ Logged as ticket entry — buy-in corrected to $0."
 		}
-		edit := tgbotapi.NewEditMessageTextAndMarkup(chatID, messageID, text, emptyKeyboard)
-		if _, err := b.tg.Send(edit); err != nil {
-			slog.Error("editing telegram message", "err", err)
-		}
+		b.receipt(chatID, messageID, text)
+		b.offerNext(false)
 	})
 }

@@ -345,6 +345,8 @@ headers and use one atomic write for the three history datasets.
 
 Preserve movement notes in snapshots, CSV, migration verification and Sheets recovery. Match the original operation before cascading corrections.
 
+Register every inline keyboard with the five-minute idle timer and reject expired callbacks. Expiry must preserve stored questions. Keep scan review separate from live reminders and show actual bounty amounts in confirmation receipts.
+
 ## Commits
 
 - Install Commitizen, Gitleaks, and Lefthook, then run `lefthook install`.

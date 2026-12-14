@@ -5,6 +5,8 @@ entries below use the version labels in effect when those changes shipped.
 
 ## Unreleased
 
+- Expire buttons after five idle minutes, show bounty-aware receipts and add /pending, /scan status and /scan last.
+
 - Store optional movement notes in the ledger and preserve them during migration.
 
 - Name Windows setup choices and share role detection between upgrades and scripted setup.

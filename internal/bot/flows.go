@@ -786,9 +786,14 @@ func (b *Bot) renderSetupMenu(chatID int64, messageID int, path string) {
 }
 
 func (b *Bot) renderInfoMenu(chatID int64, messageID int, path string) {
+	pendingLabel := "Pending tournaments"
+	if q, err := b.liveQuestions(); err == nil {
+		pendingLabel += fmt.Sprintf(" (%d)", len(q))
+	}
 	rows := [][]tgbotapi.InlineKeyboardButton{
 		menuRow("Status", "menu:"+path+":status"),
 		menuRow("Last session", "menu:"+path+":lastsession"),
+		menuRow(pendingLabel, "pending"),
 		menuRow("Stats", "menu:"+path+":stats"),
 		menuRow("Export", "menu:"+path+":export"),
 		menuRow("Updates", "menu:"+path+":update"),

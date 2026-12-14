@@ -431,14 +431,6 @@ func send(tgBot *tgbotapi.BotAPI, chatID int64, text string) {
 	}
 }
 
-func sendWithKeyboard(tgBot *tgbotapi.BotAPI, chatID int64, text string, markup tgbotapi.InlineKeyboardMarkup) {
-	msg := tgbotapi.NewMessage(chatID, text)
-	msg.ReplyMarkup = markup
-	if _, err := tgBot.Send(msg); err != nil {
-		slog.Error("sending telegram message", "err", err)
-	}
-}
-
 var emptyKeyboard = tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}}
 
 func (b *Bot) clearKeyboard(chatID int64, messageID int) {
@@ -470,7 +462,7 @@ func (b *Bot) sendMessageWithKeyboard(text string, markup tgbotapi.InlineKeyboar
 	if !ok {
 		return
 	}
-	sendWithKeyboard(b.tg, chatID, text, markup)
+	b.panel(chatID, 0, text, markup.InlineKeyboard, true, nil)
 }
 
 func (b *Bot) handleUpdate(update tgbotapi.Update) {
@@ -545,6 +537,10 @@ func (b *Bot) handleUpdate(update tgbotapi.Update) {
 
 func (b *Bot) handleFlowReply(msg *tgbotapi.Message) {
 	switch b.flow {
+	case "input":
+		if m := b.menus[menuKey{msg.Chat.ID, b.menuMessageID}]; m != nil && m.input != nil {
+			m.input(msg.Text)
+		}
 	case "menu":
 		b.handleMenuReply(msg.Chat.ID, msg.Text)
 	case "credentials":
@@ -565,7 +561,7 @@ func (b *Bot) handleCallback(cb *tgbotapi.CallbackQuery) {
 	messageID := cb.Message.MessageID
 	data := cb.Data
 	key := menuKey{chatID, messageID}
-	stale := menuCallback(data) && !b.acceptMenuCallback(key, data)
+	stale := !b.acceptMenuCallback(key, data)
 	answer := ""
 	if stale {
 		answer = "This menu or button has expired."
@@ -575,16 +571,24 @@ func (b *Bot) handleCallback(cb *tgbotapi.CallbackQuery) {
 	}
 	if stale {
 		if b.menus[key] == nil {
-			_, _ = b.tg.Request(tgbotapi.NewDeleteMessage(chatID, messageID))
+			b.clearKeyboard(chatID, messageID)
 		}
 		return
 	}
 
+	if action := b.menus[key].action; action != nil {
+		action(data)
+		return
+	}
 	switch {
+	case strings.HasPrefix(data, "help:"):
+		send(b.tg, chatID, helpText(strings.TrimPrefix(data, "help:")))
+	case data == "pending":
+		b.pendingPage(0, 0, false)
 	case data == "missing_results":
-		b.reviewMissingResults(chatID, "")
+		b.reviewMissingResults(chatID, messageID, "")
 	case strings.HasPrefix(data, "missing_result:"):
-		b.reviewMissingResults(chatID, strings.TrimPrefix(data, "missing_result:"))
+		b.reviewMissingResults(chatID, messageID, strings.TrimPrefix(data, "missing_result:"))
 	case strings.HasPrefix(data, "scan:"):
 		b.handleScanChoice(chatID, messageID, strings.TrimPrefix(data, "scan:"))
 	case strings.HasPrefix(data, "transactions:"):
@@ -632,6 +636,8 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 		b.handleStatus(chatID)
 	case "lastsession":
 		b.handleLastSession(chatID)
+	case "pending":
+		b.pendingPage(0, 0, false)
 	case "stats":
 		b.handleStats(chatID, msg.CommandArguments())
 	case "sheet":
@@ -644,10 +650,12 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 		switch strings.TrimSpace(msg.CommandArguments()) {
 		case "":
 			b.handleScanCommand(chatID)
+		case "last", "status":
+			b.scanReport(chatID, strings.TrimSpace(msg.CommandArguments()))
 		case "file":
 			b.renderScanMenu(chatID, 0, "scan")
 		default:
-			send(b.tg, chatID, "Use /scan to scan folders or /scan file for a single file.")
+			send(b.tg, chatID, "Use /scan, /scan file, /scan status or /scan last.")
 		}
 	case "credentials":
 		b.startCredentialsFlow(chatID)

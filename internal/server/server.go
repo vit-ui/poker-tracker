@@ -655,6 +655,14 @@ func (s *Server) Run() error {
 				operation.Reply <- storage.OperationResult{Err: fmt.Errorf("destination is reserved for deployment transfer")}
 				continue
 			}
+			if operation.ReadProgress {
+				result := storage.OperationResult{Scanning: scanningFile != nil || folderScan, Scan: importCounts}
+				for _, session := range pendingSessions {
+					result.ActiveCash = append(result.ActiveCash, session)
+				}
+				operation.Reply <- result
+				continue
+			}
 			if answer := operation.TournamentAnswer; answer != nil {
 				operation.Reply <- tournaments.confirm(*answer)
 				continue

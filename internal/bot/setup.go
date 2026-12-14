@@ -10,9 +10,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
-
 	"github.com/vit-ui/self-tracker/internal/backend"
 	"github.com/vit-ui/self-tracker/internal/config"
 	"github.com/vit-ui/self-tracker/internal/sheets"
@@ -85,8 +85,11 @@ func RunSetup(token, configPath, serviceAccountPath string) error {
 				tgbotapi.NewInlineKeyboardButtonData("Local file", "storage:sqlite"),
 			),
 		)
-		sendWithKeyboard(tgBot, chatID, "How do you want to store your data?", markup)
-		backendName = strings.TrimPrefix(waitForCallbackChoice(tgBot, updates, chatID, "storage:sheets", "storage:sqlite"), "storage:")
+		choice, err := setupStorageChoice(tgBot, updates, chatID, markup)
+		if err != nil {
+			return err
+		}
+		backendName = choice
 		cfg.Setup.StorageBackend = &backendName
 		if err := saveSetupProgress(); err != nil {
 			return err
@@ -231,21 +234,49 @@ func readReply(tgBot *tgbotapi.BotAPI, updates tgbotapi.UpdatesChannel, chatID i
 	return ""
 }
 
-func waitForCallbackChoice(tgBot *tgbotapi.BotAPI, updates tgbotapi.UpdatesChannel, chatID int64, accepted ...string) string {
-	for update := range updates {
-		if update.CallbackQuery == nil || update.CallbackQuery.Message == nil || !privateChat(update.CallbackQuery.Message.Chat) || update.CallbackQuery.Message.Chat.ID != chatID {
-			continue
+func setupStorageChoice(tg *tgbotapi.BotAPI, updates tgbotapi.UpdatesChannel, chat int64, markup tgbotapi.InlineKeyboardMarkup) (string, error) {
+	bot := Bot{tg: tg}
+	id := 0
+	timer := time.NewTimer(menuIdleTime)
+	defer timer.Stop()
+	for {
+		if id == 0 {
+			id = bot.showMenu(chat, 0, "How do you want to store your data? If these buttons expire, type start.", markup.InlineKeyboard)
+			if id == 0 {
+				return "", fmt.Errorf("sending storage choices")
+			}
+			timer.Reset(menuIdleTime)
 		}
-		for _, a := range accepted {
-			if update.CallbackQuery.Data == a {
-				if _, err := tgBot.Request(tgbotapi.NewCallback(update.CallbackQuery.ID, "")); err != nil {
-					slog.Error("answering callback query", "err", err)
-				}
-				return a
+		select {
+		case <-timer.C:
+			bot.closeMenu(chat, id)
+			id = -1
+		case update, ok := <-updates:
+			if !ok {
+				return "", fmt.Errorf("setup interrupted")
+			}
+			if msg := update.Message; id < 0 && msg != nil && privateChat(msg.Chat) && msg.Chat.ID == chat && strings.EqualFold(strings.TrimPrefix(strings.TrimSpace(msg.Text), "/"), "start") {
+				id = 0
+				continue
+			}
+			cb := update.CallbackQuery
+			if cb == nil || cb.Message == nil || !privateChat(cb.Message.Chat) || cb.Message.Chat.ID != chat {
+				continue
+			}
+			valid := cb.Message.MessageID == id && bot.acceptMenuCallback(menuKey{chat, id}, cb.Data)
+			answer := ""
+			if !valid {
+				answer = "Expired. Type start to resume."
+			}
+			if _, err := tg.Request(tgbotapi.NewCallback(cb.ID, answer)); err != nil {
+				slog.Error("answering setup choice", "err", err)
+			}
+			if valid {
+				bot.closeMenu(chat, id)
+				return strings.TrimPrefix(cb.Data, "storage:"), nil
 			}
 		}
 	}
-	return ""
 }
 
 func readReplyOrDocument(tgBot *tgbotapi.BotAPI, updates tgbotapi.UpdatesChannel, chatID int64) (text, fileID string) {

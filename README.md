@@ -77,14 +77,15 @@ Updates are also in **Menu → Info → Updates**.
 | Download all history as three CSV files | `/export` |
 | Import existing PokerStars files | `/scan` |
 
-Telegram menus close with **Done** or after five minutes without interaction.
-Tournament questions and operation results stay in chat.
+Temporary menus close with **Done** or when their buttons expire.
 
 `/stats [cash|spins|mtt] [today|week|month|all]` defaults to all games and all time.
 Deposits and withdrawals change your bankroll, but never count as poker winnings
 or losses. Use the USD amount shown on PokerStars; comma decimals also work.
 
 The Bankroll Ledger now includes a Note column. Existing movements have empty notes until edited.
+
+All buttons expire after five minutes of inactivity. Reports and receipts stay visible. Use /pending for live questions and /scan last for historical results. Check a running import with /scan status. Type start to resume an expired setup choice. Enter cash prizes before subtracting entry costs and exclude all automatic bounties.
 
 Cash sessions appear after **2 minutes 30 seconds without a table-file update**,
 including updates while sitting out. Session-loss warnings and hard stops still

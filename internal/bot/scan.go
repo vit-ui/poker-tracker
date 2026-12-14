@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
+	"github.com/vit-ui/self-tracker/internal/config"
 	"github.com/vit-ui/self-tracker/internal/storage"
 )
 
@@ -18,7 +19,7 @@ func (b *Bot) renderScanMenu(chatID int64, messageID int, path string) {
 	rows := [][]tgbotapi.InlineKeyboardButton{
 		menuRow("Scan folders", "scan:folders"),
 		menuRow("Scan a file on the poker PC", "scan:path"),
-		menuRow("Upload a file", "scan:upload"),
+		menuRow("Upload a file", "scan:upload"), pair("Progress", "scan:status", "Last report", "scan:last"), menuRow("Help", "help:scan"),
 		navButton(path),
 	}
 	b.showMenu(chatID, messageID, "Scan PokerStars history", rows)
@@ -27,6 +28,8 @@ func (b *Bot) renderScanMenu(chatID int64, messageID int, path string) {
 func (b *Bot) handleScanChoice(chatID int64, messageID int, choice string) {
 	b.resetMenuPrompt(messageID)
 	switch choice {
+	case "status", "last":
+		b.scanReport(chatID, choice)
 	case "folders":
 		b.handleScanCommand(chatID)
 	case "path", "upload":
@@ -123,4 +126,36 @@ func stageScanAttachment(api *tgbotapi.BotAPI, fileID string) (string, error) {
 		return "", fmt.Errorf("received an empty, oversized, or incomplete file")
 	}
 	return f.Name(), nil
+}
+
+func (b *Bot) progress(done func(storage.OperationResult)) {
+	b.queueOperation(nil, done)
+	b.pendingOperations[len(b.pendingOperations)-1].request.ReadProgress = true
+}
+
+func (b *Bot) scanReport(chat int64, which string) {
+	if which == "last" {
+		cfg, err := config.LoadConfig(b.configPath)
+		if err != nil || cfg.LastScan == "" {
+			send(b.tg, chat, "No saved scan report available.")
+			return
+		}
+		b.displayScanReport(cfg.LastScan)
+		return
+	}
+	if b.fileScanActive {
+		send(b.tg, chat, "File scan in progress. Counts are available when it finishes.")
+		return
+	}
+	b.progress(func(r storage.OperationResult) {
+		if r.Err != nil {
+			send(b.tg, chat, "Scan progress unavailable.")
+			return
+		}
+		if !r.Scanning {
+			send(b.tg, chat, "No scan in progress. See /scan last.")
+			return
+		}
+		send(b.tg, chat, strings.Replace(r.Scan.String(), storage.ScanReportPrefix, "Scan in progress", 1))
+	})
 }

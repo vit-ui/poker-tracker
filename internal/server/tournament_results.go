@@ -119,7 +119,7 @@ func (r *tournamentResults) history(stats parsers.TournamentHandStats, activity 
 	}
 	now := time.Now()
 	entry := config.PendingTournament{
-		Tournament: t, Reason: config.PendingMissingResult, Recovery: &finish, FirstQueuedAt: now, Historical: historical,
+		BountyCents: &stats.BountyCents, Tournament: t, Reason: config.PendingMissingResult, Recovery: &finish, FirstQueuedAt: now, Historical: historical,
 	}
 	until := activity.Add(r.server.QuietPeriod)
 	entry.QuietUntil = &until
@@ -396,7 +396,11 @@ func (r *tournamentResults) confirm(answer storage.TournamentAnswer) storage.Ope
 		}); err != nil {
 			return storage.OperationResult{Found: true, Err: err}
 		}
+		baselineCents := t.NetCents
 		result := r.write(t, recorded, found, entry.Historical)
+		if result.Err == nil {
+			result.BountyCents, result.Err = money.Subtract(result.NetCents, baselineCents)
+		}
 		if result.Err == nil {
 			result.Err = r.removeRecovery(t.TournamentID)
 		}
