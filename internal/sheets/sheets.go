@@ -9,6 +9,7 @@ import (
 	"os"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -115,7 +116,7 @@ func historyTabs() [3]tabDef {
 	return [3]tabDef{
 		{"Cash Sessions", []interface{}{"Date", "Stake", "Hands", "Duration (min)", "Net (USD)", "Rake (USD)", "BB/100", "VPIP", "PFR", "Session ID", "Hand Details"}},
 		{"Tournaments", []interface{}{"Date", "Type", "Tournament ID", "Buy-In (USD)", "Prize Pool (USD)", "Multiplier", "Finish Position", "Total Players", "Net (USD)", "VPIP", "PFR", "Bounty Won (USD)", "Prize Won (USD)", "Hands", "Result Source", "Result Hand ID"}},
-		{"Bankroll Ledger", []interface{}{"Date", "Type", "Amount (USD)", "Running Total (USD)", "Session ID"}},
+		{"Bankroll Ledger", []interface{}{"Date", "Type", "Amount (USD)", "Running Total (USD)", "Session ID", "Note"}},
 	}
 }
 
@@ -435,6 +436,7 @@ type handStatsArgs struct {
 }
 
 type ledgerArgs struct {
+	Note        string      `json:"note,omitempty"`
 	OperationID string      `json:"operation_id,omitempty"`
 	EntryType   string      `json:"entry_type"`
 	AmountCents money.Cents `json:"amount_cents"`
@@ -724,7 +726,7 @@ func (c *Client) resolveFallbackEntry(entry fallbackEntry) bool {
 		_, err := c.rawAppendTournament(*entry.Summary)
 		return err == nil
 	case fallbackKindLedger:
-		return c.rawAppendLedgerEntry(entry.Ledger.EntryType, entry.Ledger.AmountCents, entry.Ledger.Now, entry.Ledger.OperationID) == nil
+		return c.rawAppendLedgerEntry(entry.Ledger.EntryType, entry.Ledger.AmountCents, entry.Ledger.Now, entry.Ledger.OperationID, entry.Ledger.Note) == nil
 	}
 	return true
 }
@@ -779,13 +781,13 @@ func (c *Client) tournamentSheetHandCount(tournamentID string) (hands int, exist
 	return parseInt(resp.Values[0][0]), true, nil
 }
 
-func (c *Client) AppendLedgerEntry(entryType string, amountCents money.Cents, now time.Time, operationID string) error {
+func (c *Client) AppendLedgerEntry(entryType string, amountCents money.Cents, now time.Time, operationID string, note ...string) error {
 	if err := storage.ValidateMoneyOperationID(operationID); err != nil {
 		return err
 	}
 	c.mutationMu.Lock()
 	defer c.mutationMu.Unlock()
-	if err := c.rawAppendLedgerEntry(entryType, amountCents, now, operationID); err != nil {
+	if err := c.rawAppendLedgerEntry(entryType, amountCents, now, operationID, note...); err != nil {
 		if errors.Is(err, money.ErrOverflow) {
 			return err
 		}
@@ -794,7 +796,7 @@ func (c *Client) AppendLedgerEntry(entryType string, amountCents money.Cents, no
 			key = fallbackKindLedger + ":" + operationID
 		}
 		saveErr := c.cacheFailed(key, fallbackEntry{Kind: fallbackKindLedger, Ledger: &ledgerArgs{
-			EntryType: entryType, AmountCents: amountCents, Now: now, OperationID: operationID,
+			EntryType: entryType, AmountCents: amountCents, Now: now, OperationID: operationID, Note: strings.Join(note, " "),
 		}})
 		return &storage.WriteError{Err: errors.Join(err, saveErr), Queued: saveErr == nil}
 	}
@@ -802,7 +804,7 @@ func (c *Client) AppendLedgerEntry(entryType string, amountCents money.Cents, no
 	return nil
 }
 
-func (c *Client) rawAppendLedgerEntry(entryType string, amountCents money.Cents, now time.Time, operationID string) error {
+func (c *Client) rawAppendLedgerEntry(entryType string, amountCents money.Cents, now time.Time, operationID string, note ...string) error {
 	if operationID != "" {
 		_, found, err := c.findRowByColumnValue("Bankroll Ledger", "E", operationID)
 		if err != nil {
@@ -826,7 +828,7 @@ func (c *Client) rawAppendLedgerEntry(entryType string, amountCents money.Cents,
 		entryType,
 		amountCents,
 		totalCents,
-		operationID,
+		operationID, strings.Join(note, " "),
 	})
 }
 
@@ -839,7 +841,7 @@ func (c *Client) GetSheetURL() string {
 }
 
 func (c *Client) GetLedgerEntriesSince(t time.Time) ([]storage.LedgerEntry, error) {
-	resp, err := c.svc.valuesGet(c.spreadsheetID, "Bankroll Ledger!A:E")
+	resp, err := c.svc.valuesGet(c.spreadsheetID, "Bankroll Ledger!A:F")
 	if err != nil {
 		return nil, fmt.Errorf("reading bankroll ledger: %w", err)
 	}
@@ -1185,7 +1187,7 @@ func buildLedgerRows(entries []storage.LedgerEntry) [][]interface{} {
 	rows := make([][]interface{}, len(entries))
 	for i, e := range entries {
 		rows[i] = []interface{}{
-			e.Date.UTC().Format(dateFormat), e.Type, e.AmountCents, e.RunningTotalCents, e.SessionID,
+			e.Date.UTC().Format(dateFormat), e.Type, e.AmountCents, e.RunningTotalCents, e.SessionID, e.Note,
 		}
 	}
 	return rows
@@ -1258,8 +1260,8 @@ func parseLedgerRows(rows [][]interface{}) ([]storage.LedgerEntry, error) {
 			return nil, err
 		}
 		entry := storage.LedgerEntry{
-			Date:              date,
-			Type:              fmt.Sprint(row[1]),
+			Date: date,
+			Type: fmt.Sprint(row[1]), Note: fmt.Sprint(cell(row, 5)),
 			AmountCents:       amountCents,
 			RunningTotalCents: totalCents,
 		}
@@ -1348,4 +1350,39 @@ func (c *Client) CheckTransferReady() error {
 		}
 	}
 	return nil
+}
+
+func (c *Client) CorrectMovement(before storage.LedgerEntry, amountCents money.Cents, note string) error {
+	if err := storage.ValidateCorrection(before, amountCents); err != nil {
+		return err
+	}
+	c.mutationMu.Lock()
+	defer c.mutationMu.Unlock()
+	if c.PendingWrites() != 0 {
+		return fmt.Errorf("wait for pending sheet writes")
+	}
+	resp, err := c.svc.valuesGet(c.spreadsheetID, "Bankroll Ledger!A:F")
+	if err != nil {
+		return err
+	}
+	index := 0
+	for i, row := range resp.Values {
+		if fmt.Sprint(cell(row, 4)) != before.SessionID || fmt.Sprint(cell(row, 1)) != before.Type {
+			continue
+		}
+		entries, err := parseLedgerRows([][]interface{}{row})
+		if err != nil || len(entries) != 1 || entries[0] != before || index != 0 {
+			return fmt.Errorf("movement changed")
+		}
+		index = i
+	}
+	if index == 0 {
+		return fmt.Errorf("movement missing")
+	}
+	before.AmountCents = amountCents
+	writes, err := resultLedgerWrites(resp.Values, []storage.LedgerEntry{before})
+	if err != nil {
+		return err
+	}
+	return c.svc.writeHistoryGrid(c.spreadsheetID, append(writes, gridWrite{"Bankroll Ledger", index, 5, [][]interface{}{{note}}}))
 }

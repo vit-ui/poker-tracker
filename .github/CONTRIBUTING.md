@@ -343,6 +343,8 @@ headers and use one atomic write for the three history datasets.
   API hooks stay ignored and isolated. Compiler output alone does not prove task
   registration, Telegram handoff, native ARM64 execution or live Sheets transfer.
 
+Preserve movement notes in snapshots, CSV, migration verification and Sheets recovery. Match the original operation before cascading corrections.
+
 ## Commits
 
 - Install Commitizen, Gitleaks, and Lefthook, then run `lefthook install`.

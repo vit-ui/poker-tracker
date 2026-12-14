@@ -84,6 +84,8 @@ Tournament questions and operation results stay in chat.
 Deposits and withdrawals change your bankroll, but never count as poker winnings
 or losses. Use the USD amount shown on PokerStars; comma decimals also work.
 
+The Bankroll Ledger now includes a Note column. Existing movements have empty notes until edited.
+
 Cash sessions appear after **2 minutes 30 seconds without a table-file update**,
 including updates while sitting out. Session-loss warnings and hard stops still
 work immediately, per hand. For satellites and zero-buy-in tournaments, answer

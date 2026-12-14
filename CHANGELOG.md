@@ -5,6 +5,8 @@ entries below use the version labels in effect when those changes shipped.
 
 ## Unreleased
 
+- Store optional movement notes in the ledger and preserve them during migration.
+
 - Name Windows setup choices and share role detection between upgrades and scripted setup.
 
 - Group the Google Sheets steps in Telegram setup and share progress saving across prompts.

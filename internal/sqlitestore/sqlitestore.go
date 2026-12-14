@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -58,6 +59,7 @@ CREATE TABLE IF NOT EXISTS bankroll_ledger (
 	type TEXT NOT NULL,
 	amount_cents INTEGER NOT NULL,
 	running_total_cents INTEGER NOT NULL,
+	note TEXT,
 	session_id TEXT
 );
 `
@@ -87,7 +89,7 @@ var expectedColumns = []tableDef{
 	}},
 	{"bankroll_ledger", []columnDef{
 		{"date", "TEXT"}, {"type", "TEXT"}, {"amount_cents", "INTEGER"},
-		{"running_total_cents", "INTEGER"}, {"session_id", "TEXT"},
+		{"running_total_cents", "INTEGER"}, {"session_id", "TEXT"}, {"note", "TEXT"},
 	}},
 }
 
@@ -574,14 +576,16 @@ func (s *Store) updateTournamentHandStats(tx *sql.Tx, tournamentID string, vpip,
 	return s.upsertLedgerTournamentRow(tx, tournamentID, date, netCents)
 }
 
-func (s *Store) AppendLedgerEntry(entryType string, amountCents money.Cents, now time.Time, operationID string) error {
+func (s *Store) AppendLedgerEntry(entryType string, amountCents money.Cents, now time.Time, operationID string, note ...string) error {
 	if err := storage.ValidateMoneyOperationID(operationID); err != nil {
 		return err
 	}
-	return s.write(func(tx *sql.Tx) error { return s.appendLedgerEntry(tx, entryType, amountCents, now, operationID) })
+	return s.write(func(tx *sql.Tx) error {
+		return s.appendLedgerEntry(tx, entryType, amountCents, now, operationID, note...)
+	})
 }
 
-func (s *Store) appendLedgerEntry(tx *sql.Tx, entryType string, amountCents money.Cents, now time.Time, operationID string) error {
+func (s *Store) appendLedgerEntry(tx *sql.Tx, entryType string, amountCents money.Cents, now time.Time, operationID string, note ...string) error {
 	if operationID != "" {
 		var exists int
 		err := tx.QueryRow("SELECT 1 FROM bankroll_ledger WHERE session_id = ?", operationID).Scan(&exists)
@@ -602,8 +606,8 @@ func (s *Store) appendLedgerEntry(tx *sql.Tx, entryType string, amountCents mone
 		return err
 	}
 	_, err = tx.Exec(`
-		INSERT INTO bankroll_ledger (date, type, amount_cents, running_total_cents,session_id) VALUES (?, ?, ?, ?,?)
-	`, storage.AsStoredClock(now).Format(dateFormat), entryType, amountCents, totalCents, operationID)
+		INSERT INTO bankroll_ledger (date, type, amount_cents, running_total_cents,session_id,note) VALUES (?, ?, ?, ?,?,?)
+	`, storage.AsStoredClock(now).Format(dateFormat), entryType, amountCents, totalCents, operationID, strings.Join(note, " "))
 	if err != nil {
 		return fmt.Errorf("appending ledger entry: %w", err)
 	}
@@ -620,7 +624,7 @@ func (s *Store) GetSheetURL() string {
 
 func (s *Store) GetLedgerEntriesSince(t time.Time) ([]storage.LedgerEntry, error) {
 	rows, err := s.db.Query(`
-		SELECT date, type, amount_cents, running_total_cents, session_id FROM bankroll_ledger WHERE date >= ? ORDER BY id ASC
+		SELECT date, type, amount_cents, running_total_cents, session_id,COALESCE(note,'') FROM bankroll_ledger WHERE date >= ? ORDER BY id ASC
 	`, t.UTC().Format(dateFormat))
 	if err != nil {
 		return nil, fmt.Errorf("reading bankroll ledger: %w", err)
@@ -629,10 +633,10 @@ func (s *Store) GetLedgerEntriesSince(t time.Time) ([]storage.LedgerEntry, error
 
 	var result []storage.LedgerEntry
 	for rows.Next() {
-		var dateStr, entryType string
+		var dateStr, entryType, note string
 		var amountCents, runningCents money.Cents
 		var sessionID sql.NullString
-		if err := rows.Scan(&dateStr, &entryType, &amountCents, &runningCents, &sessionID); err != nil {
+		if err := rows.Scan(&dateStr, &entryType, &amountCents, &runningCents, &sessionID, &note); err != nil {
 			return nil, fmt.Errorf("scanning ledger row: %w", err)
 		}
 		date, err := time.Parse(dateFormat, dateStr)
@@ -640,8 +644,8 @@ func (s *Store) GetLedgerEntriesSince(t time.Time) ([]storage.LedgerEntry, error
 			return nil, fmt.Errorf("parsing ledger date %q: %w", dateStr, err)
 		}
 		entry := storage.LedgerEntry{
-			Date:              date,
-			Type:              entryType,
+			Date: date,
+			Type: entryType, Note: note,
 			AmountCents:       amountCents,
 			RunningTotalCents: runningCents,
 		}
@@ -991,9 +995,9 @@ func (s *Store) ImportSnapshot(snap storage.Snapshot) error {
 
 	for _, e := range snap.Ledger {
 		if _, err := tx.Exec(`
-			INSERT INTO bankroll_ledger (date, type, amount_cents, running_total_cents, session_id)
-			VALUES (?, ?, ?, ?, ?)
-		`, e.Date.UTC().Format(dateFormat), e.Type, e.AmountCents, e.RunningTotalCents, nullString(e.SessionID)); err != nil {
+			INSERT INTO bankroll_ledger (date, type, amount_cents, running_total_cents, session_id,note)
+			VALUES (?, ?, ?, ?, ?,?)
+		`, e.Date.UTC().Format(dateFormat), e.Type, e.AmountCents, e.RunningTotalCents, nullString(e.SessionID), e.Note); err != nil {
 			return fmt.Errorf("importing ledger entry: %w", err)
 		}
 	}
@@ -1037,4 +1041,18 @@ func (s *Store) ClearAllData() error {
 		return fmt.Errorf("committing transfer rollback: %w", err)
 	}
 	return nil
+}
+
+func (s *Store) CorrectMovement(before storage.LedgerEntry, amountCents money.Cents, note string) error {
+	if err := storage.ValidateCorrection(before, amountCents); err != nil {
+		return err
+	}
+	return s.write(func(tx *sql.Tx) error {
+		var id int64
+		err := tx.QueryRow(`UPDATE bankroll_ledger SET note=? WHERE session_id=? AND type=? AND date=? AND amount_cents=? AND COALESCE(note,'')=? AND running_total_cents=? RETURNING id`, note, before.SessionID, before.Type, before.Date.Format(dateFormat), before.AmountCents, before.Note, before.RunningTotalCents).Scan(&id)
+		if err != nil {
+			return fmt.Errorf("checking original movement: %w", err)
+		}
+		return s.cascadeLedgerUpdate(tx, id, amountCents)
+	})
 }

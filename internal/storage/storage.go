@@ -8,6 +8,7 @@ import (
 )
 
 type LedgerEntry struct {
+	Note              string
 	Date              time.Time
 	Type              string
 	AmountCents       money.Cents
@@ -48,7 +49,8 @@ type Store interface {
 	AppendTournament(t parsers.Tournament) (money.Cents, error)
 	UpdateTournamentHandStats(tournamentID string, vpip, pfr float64, hands int, bountyCents money.Cents, isKnockout bool) error
 	ScanTournamentHandStats(parsers.TournamentHandStats) error
-	AppendLedgerEntry(entryType string, amountCents money.Cents, now time.Time, operationID string) error
+	AppendLedgerEntry(entryType string, amountCents money.Cents, now time.Time, operationID string, note ...string) error
+	CorrectMovement(before LedgerEntry, amountCents money.Cents, note string) error
 	GetCurrentBankroll() (money.Cents, error)
 	GetSheetURL() string
 	GetLedgerEntriesSince(t time.Time) ([]LedgerEntry, error)

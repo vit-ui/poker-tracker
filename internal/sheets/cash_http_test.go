@@ -69,8 +69,8 @@ func TestCashHandsAndLedgerUseAtomicBatch(t *testing.T) {
 				t.Fatal("cash and ledger never reached a joint batch")
 			}
 			requests := body["requests"]
-			if len(requests) != 5 || !strings.Contains(string(requests[2]["updateCells"]), "hands:1:") ||
-				!strings.Contains(string(requests[4]["updateCells"]), `"numberValue":0.93`) {
+			if len(requests) != 6 || !strings.Contains(string(requests[2]["updateCells"]), "hands:1:") ||
+				!strings.Contains(string(requests[5]["updateCells"]), `"numberValue":0.93`) {
 				t.Fatalf("unexpected accounting batch: %v", requests)
 			}
 			if test.fail {

@@ -104,7 +104,7 @@ func VerifySnapshot(expected, actual Snapshot, precision time.Duration) error {
 	}
 	for i, want := range expected.Ledger {
 		got := actual.Ledger[i]
-		if !sameDate(want.Date, got.Date, precision) || want.Type != got.Type || want.SessionID != got.SessionID ||
+		if !sameDate(want.Date, got.Date, precision) || want.Type != got.Type || want.Note != got.Note || want.SessionID != got.SessionID ||
 			!(want.AmountCents == got.AmountCents) || !(want.RunningTotalCents == got.RunningTotalCents) {
 			return fmt.Errorf("ledger entry %d differs after migration", i+1)
 		}

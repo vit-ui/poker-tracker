@@ -166,3 +166,10 @@ func ValidateMoneyOperationID(id string) error {
 	}
 	return nil
 }
+
+func ValidateCorrection(before LedgerEntry, amountCents money.Cents) error {
+	if before.SessionID != "" && ((before.Type == "deposit" || before.Type == "reward") && amountCents > 0 || before.Type == "withdrawal" && amountCents < 0) {
+		return nil
+	}
+	return fmt.Errorf("invalid movement correction")
+}
