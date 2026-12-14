@@ -5,6 +5,8 @@ entries below use the version labels in effect when those changes shipped.
 
 ## Unreleased
 
+- Add /limits, /version, configuration and collection details, manual lock buttons and notification previews.
+
 - Replace /lastsession with /games, add rolling status periods, expand /stats and support confirmed tournament corrections.
 
 - Add /bankroll, interactive money entry, transaction filters, confirmed corrections and period exports.

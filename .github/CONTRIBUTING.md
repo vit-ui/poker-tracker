@@ -351,6 +351,8 @@ Use the worker for edits. Recheck the balance and original record after confirma
 
 Filter before taking the newest games. Sort by stored date and stable identity. Exclude incomplete tournaments, money movements and rewards from game profit. Test both calendar and rolling boundaries. Treat an official summary as authoritative over any previous manual confirmation.
 
+Read active table and scan state through worker operations. Display both the enforcement streak and cash-only streak without changing rule evaluation. Version checks and previews must have no update or enforcement side effects.
+
 ## Commits
 
 - Install Commitizen, Gitleaks, and Lefthook, then run `lefthook install`.

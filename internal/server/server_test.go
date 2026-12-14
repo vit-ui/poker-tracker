@@ -360,7 +360,7 @@ func TestWorkerAlertEvaluationEndToEnd(t *testing.T) {
 	bot.EvaluateSessionLossAlert(session2, cfg, func() money.Cents { return bankrollCents }, alertChan)
 	evaluateOncePerKeyAlerts(cfg, ledger, dayTournaments, bankrollCents, time.Now(), alertChan, firedAlerts, "cash:h2")
 	assertMsgs("session 2", []string{
-		"⚠️ Losing streak alert\n2 losing sessions in a row\nBankroll: $90.00"})
+		"⚠️ Losing streak alert\n2 losing games in a row\nBankroll: $90.00"})
 }
 
 func TestTournamentAlertText(t *testing.T) {

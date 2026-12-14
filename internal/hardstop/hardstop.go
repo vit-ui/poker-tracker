@@ -53,6 +53,9 @@ func LosingStreakTriggered(entries []storage.LedgerEntry, n int) bool {
 	return len(sessionRows) == n && consecutiveLossStreak(sessionRows) == len(sessionRows)
 }
 
+func CurrentStreak(entries []storage.LedgerEntry) int {
+	return consecutiveLossStreak(recentSessionRows(entries, len(entries)))
+}
 func consecutiveLossStreak(entries []storage.LedgerEntry) int {
 	count := 0
 	for i := len(entries) - 1; i >= 0; i-- {
@@ -281,7 +284,7 @@ func reasonPhrase(reason string) string {
 	case "session_loss_buyins":
 		return "Session loss limit reached"
 	case "consecutive_losses":
-		return "Too many losing sessions in a row"
+		return "Too many losing games in a row"
 	case "downswing_buyins":
 		return "30-day downswing limit reached"
 	case "daily_loss_cents":

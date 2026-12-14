@@ -39,6 +39,8 @@ var commandList = []struct {
 	{"pending", "Review unanswered live tournament questions."},
 	{"bankroll", "View balances and the bankroll breakdown."},
 	{"games", "Browse recent games and tournament results."},
+	{"limits", "View loss limits and current progress."},
+	{"version", "Show installed versions."},
 	{"help", "Show this help, or details on one command."},
 }
 
@@ -75,6 +77,12 @@ Examples
 
 Use numbered buttons to inspect a game, Previous and Next to browse and Back to list to return. Edit result is available for manually confirmed results. Enter cash prize and total cost, excluding bounties. Review the balance change before confirming.
 Related · /stats /pending`,
+	"limits": `Limit progress
+
+/limits shows saved thresholds, remaining daily amounts, the poker-day countdown, rolling results, losing streaks and active locks. Daily loss includes recorded games only. Live table loss is evaluated separately. The enforcement streak includes tournaments. Use the buttons to open /alerts, /hardstop, /schedule or /notify.`,
+	"version": `Installed versions
+
+/version shows the installed version and the collector's last reported version in split setups. Use /update check to look for a release.`,
 	"help": `Help
 
 /help — list all commands

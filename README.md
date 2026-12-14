@@ -92,6 +92,8 @@ Use /bankroll for the current breakdown or /bankroll 2026-11-30 for a closing ba
 
 Filter /games and /stats by cash, spins or mtt, wins, losses or even, stake NL2 or buyin 2.20, and today, week, month, all or two inclusive YYYY-MM-DD dates. A period without a count shows all matches. Try /stats mtt last 50 compare or /stats month compare. Use the graph buttons for game profit or bankroll. Save as default explicitly remembers the current statistics selection. Reset defaults restores all games and all time.
 
+Use /limits to see the poker-day countdown, remaining daily limits, current tables, drawdown and streaks. The enforcement streak includes tournaments. The cash-only streak is shown separately. /config opens settings, /paths shows collection diagnostics, /notify previews sample messages and /version displays installed versions. Under /hardstop, choosing a duration under Lock immediately activates the lock.
+
 Cash sessions appear after **2 minutes 30 seconds without a table-file update**,
 including updates while sitting out. Session-loss warnings and hard stops still
 work immediately, per hand. For satellites and zero-buy-in tournaments, answer

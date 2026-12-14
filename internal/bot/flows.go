@@ -302,7 +302,7 @@ func alertLabel(key string) string {
 	case "session_loss":
 		return "Session loss (buy-ins)"
 	case "losing_streak":
-		return "Losing streak (sessions)"
+		return "Losing streak (games)"
 	case "daily_loss":
 		return "Daily loss, all games ($)"
 	case "spingo_daily_loss":
@@ -449,7 +449,7 @@ func hardstopRuleExplain(key string) string {
 	case "downswing":
 		return "This closes PokerStars when your bankroll falls this many buy-ins below its rolling 30-day peak."
 	case "consecutive_losses":
-		return "This closes PokerStars after this many losing sessions in a row."
+		return "This closes PokerStars after this many losing games in a row."
 	case "daily_loss":
 		return "This closes PokerStars when your net for the poker day drops below this loss."
 	case "spingo_daily_loss":
@@ -469,7 +469,7 @@ func (b *Bot) renderAlertsMenu(chatID int64, messageID int, path string) {
 	for _, key := range alertKeys {
 		rows = append(rows, menuRow(alertLabel(key)+" ["+thresholdDisplay(cfg, "alerts", key)+"]", "menu:"+path+":"+key))
 	}
-	rows = append(rows, navButton(path))
+	rows = append(rows, menuRow("Help", "help:alerts"), navButton(path))
 	b.showMenu(chatID, messageID, "Alert thresholds — saved on the server even while the poker PC is offline. Tap one to change:", rows)
 }
 
@@ -488,7 +488,7 @@ func (b *Bot) renderHardstopMenu(chatID int64, messageID int, path, warning stri
 	if parentPath(path) != "" {
 		label = "‹ Back"
 	}
-	rows = append(rows, menuRow(label, "menu:leave:"+path))
+	rows = append(rows, menuRow("Lock immediately…", "lockmenu"), menuRow("Help", "help:hardstop"), menuRow(label, "menu:leave:"+path))
 	text := "Hard stop rules — saved on the server even while the poker PC is offline. Existing locks keep their full duration. Tap one to change:"
 	text += b.lockStatus()
 	if warning != "" {
@@ -575,7 +575,7 @@ func (b *Bot) renderPathsMenu(chatID int64, messageID int, path string) {
 		return *v
 	}
 	rows := [][]tgbotapi.InlineKeyboardButton{
-		menuRow("Hand History: "+value(settings.HandHistory), "menu:"+path+":hand_history"),
+		menuRow("Connection and collection", "diagnostics"), menuRow("Help", "help:paths"), menuRow("Hand History: "+value(settings.HandHistory), "menu:"+path+":hand_history"),
 		menuRow("Tournament Summary: "+value(settings.TournamentSummary), "menu:"+path+":tournament_summary"),
 		navButton(path),
 	}
@@ -689,7 +689,7 @@ func (b *Bot) startNotifyFlow(chatID int64) {
 
 func (b *Bot) renderNotifyMenu(chatID int64, messageID int, path string) {
 	rows := [][]tgbotapi.InlineKeyboardButton{
-		menuRow("Summaries", "menu:"+path+":summaries"),
+		menuRow("Summaries", "menu:"+path+":summaries"), menuRow("Preview notifications", "preview"), menuRow("Help", "help:notify"),
 		menuRow("Alerts", "menu:"+path+":alerts"),
 		navButton(path),
 	}
@@ -811,6 +811,7 @@ func (b *Bot) renderInfoMenu(chatID int64, messageID int, path string) {
 		menuRow("Status", "menu:"+path+":status"),
 		menuRow("Recent games", "menu:"+path+":games"),
 		menuRow(pendingLabel, "pending"),
+		menuRow("Limits", "limits"), menuRow("Version", "version"),
 		menuRow("Stats", "menu:"+path+":stats"),
 		menuRow("Export", "menu:"+path+":export"),
 		menuRow("Updates", "menu:"+path+":update"),
@@ -864,11 +865,11 @@ func promptFor(target string) string {
 func alertsPromptText(field string) string {
 	switch field {
 	case "downswing":
-		return "Send the downswing alert threshold, in buy-ins (e.g. 5 — alerts when bankroll drops 5 buy-ins below your rolling 30-day peak)."
+		return "Send the downswing alert threshold, in buy-ins (e.g. 5 — alerts when game results fall more than 5 buy-ins below your rolling 30-day peak)."
 	case "session_loss":
 		return "Send the session loss threshold, in buy-ins, that should trigger a warning alert (e.g. 3 — the hard stop threshold for this, if set, must be at least this high)."
 	case "losing_streak":
-		return "Send the number of consecutive losing sessions that should trigger an alert (e.g. 3)."
+		return "Send the number of consecutive losing games that should trigger an alert (e.g. 3)."
 	case "daily_loss":
 		return "Send the daily loss threshold in USD, across all game types, that should trigger an alert (e.g. 20)."
 	case "spingo_daily_loss":
@@ -882,9 +883,9 @@ func hardstopPromptText(field string) string {
 	case "session_loss":
 		return "Send the session loss threshold, in buy-ins, that should trigger a hard stop (e.g. 5)."
 	case "downswing":
-		return "Send the downswing threshold, in buy-ins, that should trigger a hard stop (e.g. 10 — fires when your rolling 30-day peak minus your current bankroll exceeds this many buy-ins)."
+		return "Send the downswing threshold, in buy-ins, that should trigger a hard stop (e.g. 10 — fires when your rolling 30-day peak minus current game equity exceeds this many buy-ins)."
 	case "consecutive_losses":
-		return "Send the number of consecutive losing sessions that should trigger a hard stop (e.g. 4)."
+		return "Send the number of consecutive losing games that should trigger a hard stop (e.g. 4)."
 	case "daily_loss":
 		return "Send the daily loss threshold in USD, across all game types, that should trigger a hard stop (e.g. 30)."
 	case "spingo_daily_loss":

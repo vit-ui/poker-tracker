@@ -49,7 +49,7 @@ func EvaluateLosingStreakAlert(cfg *config.Config, ledger []storage.LedgerEntry,
 		return false
 	}
 
-	PostAlert(alertChan, fmt.Sprintf("⚠️ Losing streak alert\n%d losing sessions in a row\nBankroll: $%s", *cfg.Alerts.LosingStreakCount, bankrollCents))
+	PostAlert(alertChan, fmt.Sprintf("⚠️ Losing streak alert\n%d losing games in a row\nBankroll: $%s", *cfg.Alerts.LosingStreakCount, bankrollCents))
 	return true
 }
 

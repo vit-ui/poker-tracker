@@ -585,8 +585,18 @@ func (b *Bot) handleCallback(cb *tgbotapi.CallbackQuery) {
 		send(b.tg, chatID, helpText(strings.TrimPrefix(data, "help:")))
 	case data == "bankroll":
 		b.bankroll(chatID, "")
+	case data == "preview":
+		b.preview(chatID)
+	case data == "diagnostics":
+		b.diagnostics(chatID)
+	case data == "lockmenu":
+		b.lockMenu(chatID)
 	case data == "pending":
 		b.pendingPage(0, 0, false)
+	case data == "limits":
+		b.limits(chatID, false)
+	case data == "version":
+		b.version(chatID)
 	case data == "missing_results":
 		b.reviewMissingResults(chatID, messageID, "")
 	case strings.HasPrefix(data, "missing_result:"):
@@ -639,6 +649,10 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 		b.gamesCommand(chatID, msg.CommandArguments(), false)
 	case "pending":
 		b.pendingPage(0, 0, false)
+	case "limits":
+		b.limits(chatID, false)
+	case "version":
+		b.version(chatID)
 	case "bankroll":
 		b.bankroll(chatID, msg.CommandArguments())
 	case "stats":
@@ -677,7 +691,7 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 	case "menu":
 		b.startMenuFlow(chatID)
 	case "config":
-		send(b.tg, chatID, configText)
+		b.limits(chatID, true)
 	case "help":
 		send(b.tg, chatID, helpText(msg.CommandArguments()))
 	}

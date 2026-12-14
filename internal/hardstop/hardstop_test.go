@@ -688,7 +688,7 @@ func TestReasonPhrase(t *testing.T) {
 		want   string
 	}{
 		{"session_loss_buyins", "Session loss limit reached"},
-		{"consecutive_losses", "Too many losing sessions in a row"},
+		{"consecutive_losses", "Too many losing games in a row"},
 		{"downswing_buyins", "30-day downswing limit reached"},
 		{"daily_loss_cents", "Daily loss limit reached"},
 		{"spingo_daily_loss_cents", "Spin & Go daily loss limit reached"},
