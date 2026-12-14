@@ -60,6 +60,26 @@ entries below use the version labels in effect when those changes shipped.
 - Support custom Linux service paths with spaces and systemd special characters.
   Preserve the Google service-account key during silent Windows uninstall.
 
+## [6.0.0](https://github.com/vit-ui/poker-tracker/compare/v5.1.2...v6.0.0) (2026-12-14)
+
+
+### ⚠ BREAKING CHANGES
+
+* replace lastsession with game history and performance reports
+
+### Features
+
+* browse and correct transactions and export date ranges ([09ba21f](https://github.com/vit-ui/poker-tracker/commit/09ba21f8c3df6666f2ec4bc17f9e6eb5cf0a1acc))
+* expand command help and contextual Telegram navigation ([de9a375](https://github.com/vit-ui/poker-tracker/commit/de9a375d81c12ed6805fdd88b6f6386ebcc309ec))
+* replace lastsession with game history and performance reports ([f9aa55f](https://github.com/vit-ui/poker-tracker/commit/f9aa55fa4c8265daa596ecc43631cd8b132c93ee))
+* report limits and collector state in Telegram ([e3d5ac6](https://github.com/vit-ui/poker-tracker/commit/e3d5ac6bfa5b5c871b31a1b8d08dec4776914222))
+* support ledger notes and checked movement corrections ([bc147c1](https://github.com/vit-ui/poker-tracker/commit/bc147c1e379348430dd040e19d7c93099cf52213))
+
+
+### Bug Fixes
+
+* expire Telegram buttons and reconcile tournament receipts ([ee67522](https://github.com/vit-ui/poker-tracker/commit/ee67522fbb17db8d5b66d7668943654a4b2b7011))
+
 ## [5.1.2](https://github.com/vit-ui/poker-tracker/compare/v5.1.1...v5.1.2) (2026-11-27)
 
 
