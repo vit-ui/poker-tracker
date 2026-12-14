@@ -174,7 +174,11 @@ func TestParseStatsArgs(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			gotType, gotPeriod := ParseStatsArgs(c.args)
+			f, ok := parseGames(c.args, time.Time{}, true)
+			if ok == (c.args == "invalid") {
+				t.Fatal("unexpected filter validation")
+			}
+			gotType, gotPeriod := f.kind, f.period
 			if gotType != c.wantType || gotPeriod != c.wantPeriod {
 				t.Errorf("ParseStatsArgs(%q) = (%q, %q), want (%q, %q)",
 					c.args, gotType, gotPeriod, c.wantType, c.wantPeriod)

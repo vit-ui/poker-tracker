@@ -23,7 +23,6 @@ var commandList = []struct {
 	{"reward", "Record chest or promotional money in your bankroll."},
 	{"transactions", "Show deposits, withdrawals and rewards; optional history."},
 	{"status", "Show current bankroll and P&L."},
-	{"lastsession", "Show the summary of the last recorded session."},
 	{"stats", "Show filtered performance stats."},
 	{"sheet", "Get the Google Sheets URL, or switch to a different sheet."},
 	{"storage", "View or switch where your data is stored."},
@@ -39,8 +38,15 @@ var commandList = []struct {
 	{"config", "List configuration commands."},
 	{"pending", "Review unanswered live tournament questions."},
 	{"bankroll", "View balances and the bankroll breakdown."},
+	{"games", "Browse recent games and tournament results."},
 	{"help", "Show this help, or details on one command."},
 }
+
+const filtersHelp = `Filters may appear in any order. Choose at most one per group.
+Type · cash, spins or mtt. Default includes all types.
+Period · today (midnight), week (last seven days), month (calendar month), all, or two inclusive YYYY-MM-DD dates.
+Outcome · wins, losses or even. Omit for all outcomes.
+Stake · stake NL2 for cash or buyin 2.20 for total tournament entry cost in USD.`
 
 var commandHelp = map[string]string{
 	"pending": `Live tournament questions
@@ -53,6 +59,22 @@ For historical imports use /scan last. See also /games.`,
 Shows game profit, deposits, withdrawals and rewards through the end of the selected month or day. Defaults to the current balance.
 Examples · /bankroll 2026-11 · /bankroll 2026-11-30
 Related · /transactions /status`,
+	"games": `Game history
+
+/games [N] [type] [period] [outcome] [stake NL2 | buyin USD]
+/games id <tournament number>
+` + filtersHelp + `
+Default · the latest completed game. A period alone returns every match in that period. N is a positive whole number. A cash table session counts once, as does a tournament with re-entries.
+
+Examples
+/games 10
+/games wins 5 month
+/games cash stake NL2
+/games mtt 10 buyin 1.10
+/games id 123456789
+
+Use numbered buttons to inspect a game, Previous and Next to browse and Back to list to return. Edit result is available for manually confirmed results. Enter cash prize and total cost, excluding bounties. Review the balance change before confirming.
+Related · /stats /pending`,
 	"help": `Help
 
 /help — list all commands
@@ -183,9 +205,6 @@ Limits
 • Spin & Go daily loss: USD
 
 Alerts are sent automatically. Each alert limit must be at most its matching hard stop limit.`,
-	"lastsession": `/lastsession
-
-Show the last recorded cash or Spin & Go session summary.`,
 	"menu": `Main menu
 
 /menu — open the full menu
@@ -193,7 +212,7 @@ Show the last recorded cash or Spin & Go session summary.`,
 • Setup — folders, schedule, screen name, storage, sheet (Sheets only) and credentials
 • Notifications — summaries and alerts
 • Hard stop — rules and duration
-• Info — status, last session, stats, export and updates
+• Info — status, recent games, stats, export and updates
 • Money — deposits, withdrawals, rewards and transaction reports
 • Help — command list
 

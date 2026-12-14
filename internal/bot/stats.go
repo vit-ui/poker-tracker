@@ -50,7 +50,7 @@ func buildWeeklySummary(sc storage.Store, now time.Time) (string, money.Cents, e
 	bb100, _, _ := weightedCashAverages(cashSessions)
 
 	return fmt.Sprintf(
-		"📊 Weekly Summary\nSessions: %d\nNet: %s\nBB/100: %.1f\nSpin & Go ROI: %s\nMTT ROI: %s\nHands: %s", sessionCount,
+		"📊 Weekly Summary\nGames: %d\nNet: %s\nBB/100: %.1f\nSpin & Go ROI: %s\nMTT ROI: %s\nHands: %s", sessionCount,
 		FormatSignedUSD(netCents),
 		bb100,
 		formatSignedPercent(roi(tournaments, "spingo")),
@@ -114,7 +114,7 @@ func buildMonthlySummary(sc storage.Store, now time.Time) (string, money.Cents, 
 	bb100, _, _ := weightedCashAverages(cashSessions)
 
 	return fmt.Sprintf(
-		"📅 Monthly Summary — %s\nCash Net: %s\nSpins Net: %s\nMTT Net: %s\nTotal: %s\nBB/100: %.1f\nSpins ROI: %s\nMTT ROI: %s\nHands: %s\nVolume: %d sessions", firstOfPrevMonth.Format("January 2006"),
+		"📅 Monthly Summary — %s\nCash Net: %s\nSpins Net: %s\nMTT Net: %s\nTotal: %s\nBB/100: %.1f\nSpins ROI: %s\nMTT ROI: %s\nHands: %s\nVolume: %d games", firstOfPrevMonth.Format("January 2006"),
 		FormatSignedUSD(cashNetCents),
 		FormatSignedUSD(spinsNetCents),
 		FormatSignedUSD(mttNetCents),
@@ -245,55 +245,54 @@ func Ordinal(n int) string {
 	}
 }
 
-func netSince(sc storage.Store, since time.Time) (money.Cents, error) {
-	entries, err := sc.GetLedgerEntriesSince(since)
-	if err != nil {
-		return 0, err
-	}
+func resultsNet(entries []storage.LedgerEntry, start, end time.Time) (money.Cents, error) {
 	var netCents money.Cents
 	for _, e := range entries {
-		netCents += e.AmountCents
+		if e.IsPokerResult() && !e.Date.Before(start) && !e.Date.After(end) {
+			var err error
+			netCents, err = money.Add(netCents, e.AmountCents)
+			if err != nil {
+				return 0, err
+			}
+		}
 	}
 	return netCents, nil
 }
 
-func (b *Bot) handleStatus(chatID int64) {
-	bankrollCents, err := b.store.GetCurrentBankroll()
-	if err != nil {
-		slog.Error("getting bankroll", "err", err)
-		send(b.tg, chatID, "Something went wrong. Check logs.")
-		return
-	}
+func (b *Bot) handleStatus(chatID int64) { b.statusView(chatID, 0, false) }
 
+func (b *Bot) statusView(chat int64, id int, rolling bool) {
 	now := storage.AsStoredClock(b.now())
-	startOfToday := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
-	startOfWeek := now.AddDate(0, 0, -7)
-	startOfMonth := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-
-	todayNetCents, err := netSince(b.store, startOfToday)
+	starts := []time.Time{statsSince("today", now), statsSince("week", now), statsSince("month", now)}
+	labels := []string{"Today", "Last 7 days", "This month"}
+	toggle := "Rolling periods"
+	if rolling {
+		starts[0] = now.Add(-24 * time.Hour)
+		starts[2] = now.AddDate(0, 0, -30)
+		labels[0] = "Last 24 hours"
+		labels[2] = "Last 30 days"
+		toggle = "Overview"
+	}
+	balanceCents, err := b.store.GetCurrentBankroll()
 	if err != nil {
-		slog.Error("getting today's netCents", "err", err)
-		send(b.tg, chatID, "Something went wrong. Check logs.")
+		send(b.tg, chat, "Could not read your bankroll. Check /storage.")
 		return
 	}
-	weekNetCents, err := netSince(b.store, startOfWeek)
+	entries, err := b.store.GetLedgerEntriesSince(starts[2].AddDate(0, 0, -7))
 	if err != nil {
-		slog.Error("getting week's netCents", "err", err)
-		send(b.tg, chatID, "Something went wrong. Check logs.")
+		send(b.tg, chat, "Could not read recent results. Check /storage.")
 		return
 	}
-	monthNetCents, err := netSince(b.store, startOfMonth)
-	if err != nil {
-		slog.Error("getting month's netCents", "err", err)
-		send(b.tg, chatID, "Something went wrong. Check logs.")
-		return
+	text := "💰 Status\nBankroll · $" + balanceCents.String() + "\n\nGame results"
+	for i, start := range starts {
+		netCents, err := resultsNet(entries, start, now)
+		if err != nil {
+			send(b.tg, chat, "Result exceeds the supported range.")
+			return
+		}
+		text += "\n" + labels[i] + " · " + FormatSignedUSD(netCents)
 	}
-
-	text := fmt.Sprintf("💰 Status\nBankroll: $%s\nToday: %s\nWeek: %s\nMonth: %s", bankrollCents, FormatSignedUSD(todayNetCents), FormatSignedUSD(weekNetCents), FormatSignedUSD(monthNetCents))
-
-	text += b.lockStatus()
-
-	send(b.tg, chatID, text)
+	b.panel(chat, id, text+b.lockStatus(), buttons{menuRow(toggle, "toggle")}, true, func(id int, _ string) { b.statusView(chat, id, !rolling) })
 }
 
 func SpinGoPrizePoolText(t parsers.Tournament) string {
@@ -310,105 +309,7 @@ func SpinGoPrizePoolText(t parsers.Tournament) string {
 	return fmt.Sprintf("$%s (%gx)", t.PrizePoolCents, mult)
 }
 
-func (b *Bot) handleLastSession(chatID int64) {
-	cashSessions, err := b.store.GetCashSessionsSince(time.Time{})
-	if err != nil {
-		slog.Error("getting cash sessions", "err", err)
-		send(b.tg, chatID, "Something went wrong. Check logs.")
-		return
-	}
-	tournaments, err := b.store.GetTournamentsSince(time.Time{})
-	if err != nil {
-		slog.Error("getting tournaments", "err", err)
-		send(b.tg, chatID, "Something went wrong. Check logs.")
-		return
-	}
-
-	var lastCash *parsers.CashSession
-	if len(cashSessions) > 0 {
-		lastCash = &cashSessions[len(cashSessions)-1]
-	}
-	var lastTourn *parsers.Tournament
-	if len(tournaments) > 0 {
-		lastTourn = &tournaments[len(tournaments)-1]
-	}
-
-	if lastCash == nil && lastTourn == nil {
-		send(b.tg, chatID, "No sessions recorded yet.")
-		return
-	}
-
-	bankrollCents, err := b.store.GetCurrentBankroll()
-	if err != nil {
-		slog.Error("getting bankroll", "err", err)
-		send(b.tg, chatID, "Something went wrong. Check logs.")
-		return
-	}
-
-	if lastTourn == nil || (lastCash != nil && lastCash.Date.After(lastTourn.Date)) {
-		send(b.tg, chatID, fmt.Sprintf("✅ Cash Session\nStake: %s\nNet: %s\nHands: %d\nDuration: %d min\nVPIP: %s\nPFR: %s\nBankroll: $%s", lastCash.Stake, FormatSignedUSD(lastCash.NetCents), lastCash.Hands, lastCash.DurationMin,
-			formatPercent(lastCash.VPIP), formatPercent(lastCash.PFR), bankrollCents))
-		return
-	}
-
-	if lastTourn.BaseType() == "spingo" {
-		send(b.tg, chatID, fmt.Sprintf("🎰 Spin & Go\nBuy-in: $%s\nPrize pool: %s\nFinish: %s\nNet: %s\nVPIP: %s\nPFR: %s\nBankroll: $%s", lastTourn.BuyInCents, SpinGoPrizePoolText(*lastTourn), Ordinal(lastTourn.FinishPos), FormatSignedUSD(lastTourn.NetCents),
-			formatPercentPtr(lastTourn.VPIP), formatPercentPtr(lastTourn.PFR), bankrollCents))
-		return
-	}
-	send(b.tg, chatID, fmt.Sprintf("🏆 MTT\nBuy-in: $%s\nFinish: %s\nNet: %s\nVPIP: %s\nPFR: %s\nBankroll: $%s", lastTourn.BuyInCents, TournamentFinishText(*lastTourn), FormatSignedUSD(lastTourn.NetCents),
-		formatPercentPtr(lastTourn.VPIP), formatPercentPtr(lastTourn.PFR), bankrollCents))
-}
-
-func (b *Bot) handleStats(chatID int64, args string) {
-	gameType, period := ParseStatsArgs(args)
-	since := statsSince(period, b.now())
-	periodLabel := period
-	if periodLabel == "" {
-		periodLabel = "all"
-	}
-
-	if gameType == "" || gameType == "cash" {
-		msg, err := cashStatsMessage(b.store, since, periodLabel)
-		if err != nil {
-			slog.Error("getting cash stats", "err", err)
-			send(b.tg, chatID, "Something went wrong. Check logs.")
-			return
-		}
-		send(b.tg, chatID, msg)
-	}
-	if gameType == "" || gameType == "spins" {
-		msg, err := tournamentStatsMessage(b.store, since, "spingo", periodLabel, "Spin & Go", "🎰", false)
-		if err != nil {
-			slog.Error("getting spins stats", "err", err)
-			send(b.tg, chatID, "Something went wrong. Check logs.")
-			return
-		}
-		send(b.tg, chatID, msg)
-	}
-	if gameType == "" || gameType == "mtt" {
-		msg, err := tournamentStatsMessage(b.store, since, "mtt", periodLabel, "MTT", "🏆", true)
-		if err != nil {
-			slog.Error("getting mtt stats", "err", err)
-			send(b.tg, chatID, "Something went wrong. Check logs.")
-			return
-		}
-		send(b.tg, chatID, msg)
-	}
-}
-
-func ParseStatsArgs(args string) (gameType, period string) {
-	for _, tok := range strings.Fields(args) {
-		tok = strings.ToLower(tok)
-		switch tok {
-		case "cash", "spins", "mtt":
-			gameType = tok
-		case "today", "week", "month", "all":
-			period = tok
-		}
-	}
-	return gameType, period
-}
+func (b *Bot) handleStats(chat int64, args string) { b.gamesCommand(chat, args, true) }
 
 func statsSince(period string, now time.Time) time.Time {
 	now = storage.AsStoredClock(now)
@@ -422,58 +323,6 @@ func statsSince(period string, now time.Time) time.Time {
 	default:
 		return time.Time{}
 	}
-}
-
-func cashStatsMessage(sc storage.Store, since time.Time, periodLabel string) (string, error) {
-	sessions, err := sc.GetCashSessionsSince(since)
-	if err != nil {
-		return "", err
-	}
-	var netCents money.Cents
-	var hands int
-	for _, s := range sessions {
-		netCents += s.NetCents
-		hands += s.Hands
-	}
-	bb100, vpip, pfr := weightedCashAverages(sessions)
-	return fmt.Sprintf("📈 Cash Stats (%s)\nNet: %s\nBB/100: %.1f\nVPIP: %s\nPFR: %s\nHands: %d\nSessions: %d", periodLabel, FormatSignedUSD(netCents), bb100, formatPercent(vpip), formatPercent(pfr), hands, len(sessions)), nil
-}
-
-func tournamentStatsMessage(sc storage.Store, since time.Time, tType, periodLabel, label, emoji string, includeAvgFinish bool) (string, error) {
-	tournaments, err := sc.GetTournamentsSince(since)
-	if err != nil {
-		return "", err
-	}
-	var filtered []parsers.Tournament
-	for _, t := range tournaments {
-		if t.BaseType() == tType {
-			filtered = append(filtered, t)
-		}
-	}
-	var netCents money.Cents
-	for _, t := range filtered {
-		netCents += t.NetCents
-	}
-	r := roi(filtered, tType)
-	vpip, pfr := weightedTournamentAverages(filtered)
-
-	if !includeAvgFinish {
-		return fmt.Sprintf("%s %s Stats (%s)\nNet: %s\nROI: %s\nVPIP: %s\nPFR: %s\nGames: %d", emoji, label, periodLabel, FormatSignedUSD(netCents), formatSignedPercent(r), formatPercent(vpip), formatPercent(pfr), len(filtered)), nil
-	}
-
-	var avgFinishSum float64
-	var cnt int
-	for _, t := range filtered {
-		if t.TotalPlayers > 0 {
-			avgFinishSum += float64(t.FinishPos) / float64(t.TotalPlayers) * 100
-			cnt++
-		}
-	}
-	message := fmt.Sprintf("%s %s Stats (%s)\nNet: %s\nROI: %s\nVPIP: %s\nPFR: %s\nGames: %d", emoji, label, periodLabel, FormatSignedUSD(netCents), formatSignedPercent(r), formatPercent(vpip), formatPercent(pfr), len(filtered))
-	if cnt > 0 {
-		message += fmt.Sprintf("\nAvg finish: %.0f%%", avgFinishSum/float64(cnt))
-	}
-	return message, nil
 }
 
 func (b *Bot) lockStatus() string {

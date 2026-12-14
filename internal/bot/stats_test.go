@@ -2,6 +2,7 @@ package bot
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -476,7 +477,7 @@ func TestBuildWeeklySummary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildWeeklySummary: %v", err)
 	}
-	want := "📊 Weekly Summary\nSessions: 3\nNet: -$3.00\nBB/100: -15.0\nSpin & Go ROI: +200%\nMTT ROI: -100%\nHands: 100"
+	want := "📊 Weekly Summary\nGames: 3\nNet: -$3.00\nBB/100: -15.0\nSpin & Go ROI: +200%\nMTT ROI: -100%\nHands: 100"
 	if got != want {
 		t.Errorf("buildWeeklySummary =\n%q\nwant\n%q", got, want)
 	}
@@ -518,7 +519,7 @@ func TestBuildMonthlySummary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildMonthlySummary: %v", err)
 	}
-	want := "📅 Monthly Summary — June 2026\nCash Net: +$10.00\nSpins Net: -$1.00\nMTT Net: +$4.00\nTotal: +$13.00\nBB/100: 5.0\nSpins ROI: -100%\nMTT ROI: +200%\nHands: 200\nVolume: 3 sessions"
+	want := "📅 Monthly Summary — June 2026\nCash Net: +$10.00\nSpins Net: -$1.00\nMTT Net: +$4.00\nTotal: +$13.00\nBB/100: 5.0\nSpins ROI: -100%\nMTT ROI: +200%\nHands: 200\nVolume: 3 games"
 	if got != want {
 		t.Errorf("buildMonthlySummary =\n%q\nwant\n%q", got, want)
 	}
@@ -544,13 +545,16 @@ func TestCashStatsMessage(t *testing.T) {
 		t.Fatalf("AppendCashSession(old): %v", err)
 	}
 
-	got, err := cashStatsMessage(store, stored.AddDate(0, 0, -7), "week")
+	f, _ := parseGames("cash week", stored, true)
+	games, _, err := f.selectGames(store)
 	if err != nil {
-		t.Fatalf("cashStatsMessage: %v", err)
+		t.Fatal(err)
 	}
-	want := "📈 Cash Stats (week)\nNet: -$3.00\nBB/100: -15.0\nVPIP: 25.0%\nPFR: 20.0%\nHands: 100\nSessions: 1"
-	if got != want {
-		t.Errorf("cashStatsMessage =\n%q\nwant\n%q", got, want)
+	got := summary(games, true)
+	for _, part := range []string{"Net -$3.00", "BB/100 -15.0", "VPIP 25.0%", "PFR 20.0%", "100 hands"} {
+		if !strings.Contains(got, part) {
+			t.Error(got)
+		}
 	}
 }
 
@@ -569,27 +573,16 @@ func TestTournamentStatsMessage(t *testing.T) {
 		}
 	}
 
-	t.Run("spingo, no avg finish line", func(t *testing.T) {
-		got, err := tournamentStatsMessage(store, time.Time{}, "spingo", "all", "Spin & Go", "🎰", false)
+	for _, tc := range []struct{ kind, want string }{{"spins", "Spin & Go · 1 · +$2.00 · ROI +200%"}, {"mtt", "MTT · 2 · +$2.00 · ROI +50%\nAverage finish · 15.0% of field"}} {
+		games, _, err := (gameFilter{kind: tc.kind}).selectGames(store)
 		if err != nil {
-			t.Fatalf("tournamentStatsMessage: %v", err)
+			t.Fatal(err)
 		}
-		want := "🎰 Spin & Go Stats (all)\nNet: +$2.00\nROI: +200%\nVPIP: 0.0%\nPFR: 0.0%\nGames: 1"
-		if got != want {
-			t.Errorf("spingo stats =\n%q\nwant\n%q", got, want)
+		got := summary(games, true)
+		if !strings.Contains(got, tc.want) || strings.Contains(got, "VPIP") || tc.kind == "spins" && strings.Contains(got, "Average finish") {
+			t.Error(got)
 		}
-	})
-
-	t.Run("mtt, with avg finish", func(t *testing.T) {
-		got, err := tournamentStatsMessage(store, time.Time{}, "mtt", "all", "MTT", "🏆", true)
-		if err != nil {
-			t.Fatalf("tournamentStatsMessage: %v", err)
-		}
-		want := "🏆 MTT Stats (all)\nNet: +$2.00\nROI: +50%\nVPIP: 0.0%\nPFR: 0.0%\nGames: 2\nAvg finish: 15%"
-		if got != want {
-			t.Errorf("mtt stats =\n%q\nwant\n%q", got, want)
-		}
-	})
+	}
 }
 
 func TestNetSince(t *testing.T) {
@@ -603,11 +596,12 @@ func TestNetSince(t *testing.T) {
 		t.Fatalf("AppendCashSession: %v", err)
 	}
 
-	gotCents, err := netSince(store, time.Time{})
+	entries, err := store.GetLedgerEntriesSince(time.Time{})
 	if err != nil {
-		t.Fatalf("netSince: %v", err)
+		t.Fatal(err)
 	}
-	if gotCents != 9400 {
-		t.Errorf("netSince(all time) = %v, want 94 (100 deposit - 6 session)", gotCents)
+	gotCents, err := resultsNet(entries, time.Time{}, storage.AsStoredClock(time.Now()))
+	if err != nil || gotCents != -600 {
+		t.Errorf("game results %s, want -6.00, err %v", gotCents, err)
 	}
 }

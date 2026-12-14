@@ -349,6 +349,8 @@ Register every inline keyboard with the five-minute idle timer and reject expire
 
 Use the worker for edits. Recheck the balance and original record after confirmation. Keep entry type, date and identity fixed, and never replay alerts or alter active locks for a correction.
 
+Filter before taking the newest games. Sort by stored date and stable identity. Exclude incomplete tournaments, money movements and rewards from game profit. Test both calendar and rolling boundaries. Treat an official summary as authoritative over any previous manual confirmation.
+
 ## Commits
 
 - Install Commitizen, Gitleaks, and Lefthook, then run `lefthook install`.

@@ -137,6 +137,7 @@ func EffectiveHardstop(h Hardstop) Hardstop {
 }
 
 type Config struct {
+	StatsDefault  string        `json:"stats_default,omitempty"`
 	LastScan      string        `json:"last_scan,omitempty"`
 	Setup         Setup         `json:"setup"`
 	Paths         Paths         `json:"paths"`

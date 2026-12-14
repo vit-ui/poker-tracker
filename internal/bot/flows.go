@@ -206,7 +206,7 @@ func (b *Bot) handleMenuCallback(chatID int64, messageID int, path string) {
 func isCommandAction(token string) bool {
 	switch token {
 	case "screenname", "storage", "sheet", "credentials",
-		"status", "lastsession", "stats", "export", "help":
+		"status", "games", "stats", "export", "help":
 		return true
 	}
 	return false
@@ -225,8 +225,8 @@ func (b *Bot) runCommandAction(chatID int64, messageID int, token string) {
 		b.menuMessageID = messageID
 	case "status":
 		b.handleStatus(chatID)
-	case "lastsession":
-		b.handleLastSession(chatID)
+	case "games":
+		b.gamesCommand(chatID, "", false)
 	case "stats":
 		b.handleStats(chatID, "")
 	case "export":
@@ -809,7 +809,7 @@ func (b *Bot) renderInfoMenu(chatID int64, messageID int, path string) {
 	}
 	rows := [][]tgbotapi.InlineKeyboardButton{
 		menuRow("Status", "menu:"+path+":status"),
-		menuRow("Last session", "menu:"+path+":lastsession"),
+		menuRow("Recent games", "menu:"+path+":games"),
 		menuRow(pendingLabel, "pending"),
 		menuRow("Stats", "menu:"+path+":stats"),
 		menuRow("Export", "menu:"+path+":export"),

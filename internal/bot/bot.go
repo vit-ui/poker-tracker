@@ -635,8 +635,8 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 		b.handleMoneyMovement(chatID, msg.CommandArguments(), "withdrawal")
 	case "status":
 		b.handleStatus(chatID)
-	case "lastsession":
-		b.handleLastSession(chatID)
+	case "games":
+		b.gamesCommand(chatID, msg.CommandArguments(), false)
 	case "pending":
 		b.pendingPage(0, 0, false)
 	case "bankroll":

@@ -62,7 +62,7 @@ Updates are also in **Menu → Info → Updates**.
 | What you want | Command or example |
 | --- | --- |
 | Bankroll, recent P&L and lock status | `/status` |
-| Most recent session | `/lastsession` |
+| Latest game or recent history | `/games` |
 | Overall performance | `/stats` |
 | Cash results for the past 7 days | `/stats cash week` |
 | Today's Spin & Go results | `/stats spins today` |
@@ -79,7 +79,6 @@ Updates are also in **Menu → Info → Updates**.
 
 Temporary menus close with **Done** or when their buttons expire.
 
-`/stats [cash|spins|mtt] [today|week|month|all]` defaults to all games and all time.
 Deposits and withdrawals change your bankroll, but never count as poker winnings
 or losses. Use the USD amount shown on PokerStars; comma decimals also work.
 
@@ -88,6 +87,10 @@ The Bankroll Ledger now includes a Note column. Existing movements have empty no
 All buttons expire after five minutes of inactivity. Reports and receipts stay visible. Use /pending for live questions and /scan last for historical results. Check a running import with /scan status. Type start to resume an expired setup choice. Enter cash prizes before subtracting entry costs and exclude all automatic bounties.
 
 Use /bankroll for the current breakdown or /bankroll 2026-11-30 for a closing balance. A month such as 2026-11 also works. Send /deposit, /withdraw or /reward for a prompt, or include a USD amount and optional note of up to 160 characters. /transactions history rewards 10 month shows the latest ten rewards this month. Edit a movement to replace its amount and note after reviewing the balance change. /export week and /export 2026-11-01 2026-11-30 retain original running balances.
+
+/games shows the latest completed game. /games 10 shows the latest ten. Each completed cash table session and each tournament counts once. Use /games id 123456789 to find a tournament. Open a manually confirmed result to edit prize and total cost. Bounties stay automatic. /status switches between the overview and rolling 24-hour, 7-day and 30-day totals.
+
+Filter /games and /stats by cash, spins or mtt, wins, losses or even, stake NL2 or buyin 2.20, and today, week, month, all or two inclusive YYYY-MM-DD dates. A period without a count shows all matches. Try /stats mtt last 50 compare or /stats month compare. Use the graph buttons for game profit or bankroll. Save as default explicitly remembers the current statistics selection. Reset defaults restores all games and all time.
 
 Cash sessions appear after **2 minutes 30 seconds without a table-file update**,
 including updates while sitting out. Session-loss warnings and hard stops still
