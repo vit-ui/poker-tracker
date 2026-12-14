@@ -6,11 +6,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
-
 	"github.com/vit-ui/self-tracker/internal/parsers"
 	"github.com/vit-ui/self-tracker/internal/storage"
 )
@@ -18,7 +19,7 @@ import (
 var (
 	cashSessionsCSVHeader   = []string{"Date", "Stake", "Hands", "Duration (min)", "Net (USD)", "Rake (USD)", "BB/100", "VPIP", "PFR", "Session ID"}
 	tournamentsCSVHeader    = []string{"Date", "Type", "Tournament ID", "Buy-In (USD)", "Prize Pool (USD)", "Multiplier", "Finish Position", "Total Players", "Net (USD)", "VPIP", "PFR", "Bounty Won (USD)", "Prize Won (USD)", "Hands"}
-	bankrollLedgerCSVHeader = []string{"Date", "Type", "Amount (USD)", "Running Total (USD)", "Session ID"}
+	bankrollLedgerCSVHeader = []string{"Date", "Type", "Amount (USD)", "Running Total (USD)", "Session ID", "Note"}
 )
 
 const fullPrecision = -1
@@ -102,7 +103,7 @@ func bankrollLedgerCSVRows(entries []storage.LedgerEntry) [][]string {
 			e.Type,
 			e.AmountCents.String(),
 			e.RunningTotalCents.String(),
-			e.SessionID,
+			e.SessionID, e.Note,
 		})
 	}
 	return rows
@@ -128,7 +129,14 @@ func writeCSVFile(path string, header []string, rows [][]string) error {
 	return w.Error()
 }
 
-func (b *Bot) handleExportCommand(chatID int64) {
+func (b *Bot) handleExportCommand(chatID int64) { b.exportPeriod(chatID, "") }
+
+func (b *Bot) exportPeriod(chatID int64, args string) {
+	w, ok := periodWindow(strings.TrimSpace(args), b.now())
+	if !ok {
+		send(b.tg, chatID, "Invalid export period. See /help export.")
+		return
+	}
 	cashSessions, err := b.store.GetAllCashSessions()
 	if err != nil {
 		slog.Error("getting cash sessions for export", "err", err)
@@ -141,13 +149,16 @@ func (b *Bot) handleExportCommand(chatID int64) {
 		send(b.tg, chatID, "Something went wrong. Check logs.")
 		return
 	}
-	ledger, err := b.store.GetLedgerEntriesSince(time.Time{})
+	ledger, err := b.store.GetLedgerEntriesSince(w.from)
 	if err != nil {
 		slog.Error("getting ledger entries for export", "err", err)
 		send(b.tg, chatID, "Something went wrong. Check logs.")
 		return
 	}
 
+	cashSessions = slices.DeleteFunc(cashSessions, func(c storage.CashSessionRecord) bool { return !w.contains(c.Date) })
+	tournaments = slices.DeleteFunc(tournaments, func(t storage.TournamentRecord) bool { return !w.contains(t.Date) })
+	ledger = slices.DeleteFunc(ledger, func(e storage.LedgerEntry) bool { return !w.contains(e.Date) })
 	exports := []struct {
 		filename string
 		header   []string
@@ -172,9 +183,12 @@ func (b *Bot) handleExportCommand(chatID int64) {
 		paths = append(paths, path)
 	}
 
+	sent := 0
 	for _, p := range paths {
 		if _, err := b.tg.Send(tgbotapi.NewDocument(chatID, tgbotapi.FilePath(p))); err != nil {
 			slog.Error("sending export file", "file", p, "err", err)
+		} else {
+			sent++
 		}
 	}
 	for _, p := range paths {
@@ -183,6 +197,10 @@ func (b *Bot) handleExportCommand(chatID int64) {
 		}
 	}
 
+	if sent != 3 {
+		send(b.tg, chatID, fmt.Sprintf("Sent %d of 3 files. Retry /export.", sent))
+		return
+	}
 	send(b.tg, chatID, "✅ Export complete — 3 files.")
 }
 

@@ -347,6 +347,8 @@ Preserve movement notes in snapshots, CSV, migration verification and Sheets rec
 
 Register every inline keyboard with the five-minute idle timer and reject expired callbacks. Expiry must preserve stored questions. Keep scan review separate from live reminders and show actual bounty amounts in confirmation receipts.
 
+Use the worker for edits. Recheck the balance and original record after confirmation. Keep entry type, date and identity fixed, and never replay alerts or alter active locks for a correction.
+
 ## Commits
 
 - Install Commitizen, Gitleaks, and Lefthook, then run `lefthook install`.

@@ -38,6 +38,7 @@ var commandList = []struct {
 	{"notify", "Choose which summaries and alerts the bot sends."},
 	{"config", "List configuration commands."},
 	{"pending", "Review unanswered live tournament questions."},
+	{"bankroll", "View balances and the bankroll breakdown."},
 	{"help", "Show this help, or details on one command."},
 }
 
@@ -46,6 +47,12 @@ var commandHelp = map[string]string{
 
 /pending opens the list of live tournaments awaiting an answer. Select a tournament to confirm a result, entry cost or ticket. Bounties are automatic. Enter cash prize before deducting entry cost and include re-entries in cost. Use Review next to continue. Questions remain after buttons expire.
 For historical imports use /scan last. See also /games.`,
+	"bankroll": `Bankroll breakdown
+
+/bankroll [YYYY-MM | YYYY-MM-DD]
+Shows game profit, deposits, withdrawals and rewards through the end of the selected month or day. Defaults to the current balance.
+Examples · /bankroll 2026-11 · /bankroll 2026-11-30
+Related · /transactions /status`,
 	"help": `Help
 
 /help — list all commands

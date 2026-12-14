@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"github.com/vit-ui/self-tracker/internal/config"
 	"github.com/vit-ui/self-tracker/internal/hardstop"
+	"github.com/vit-ui/self-tracker/internal/money"
 	"github.com/vit-ui/self-tracker/internal/sqlitestore"
 	"math"
 	"path/filepath"
@@ -82,9 +83,10 @@ func TestTransactionArguments(t *testing.T) {
 		{"year", "", false, false}, {"month history", "", false, false}, {"history all extra", "", false, false},
 	} {
 		t.Run(tc.args, func(t *testing.T) {
-			history, period, err := parseTransactionsArgs(tc.args)
-			if (err == nil) != tc.valid || tc.valid && (history != tc.history || period != tc.period) {
-				t.Fatal(history, period, err)
+			history, w, _, _, valid := parseTransactionsArgs(tc.args, time.Time{})
+			period := w.period
+			if valid != tc.valid || tc.valid && (history != tc.history || period != tc.period) {
+				t.Fatal(history, period, valid)
 			}
 		})
 	}
@@ -130,5 +132,45 @@ func TestTransactionWindowsAndResultsExclusion(t *testing.T) {
 	peak, current := hardstop.DownswingEquityCurve(rows, storage.AsStoredClock(now))
 	if peak != 0 || current != 0 {
 		t.Fatal(peak, current)
+	}
+}
+
+func TestMovementCorrections(t *testing.T) {
+	store := newStatsStore(t)
+	at := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+	for i, kind := range []string{"deposit", "withdrawal", "reward"} {
+		if err := store.AppendLedgerEntry(kind, []money.Cents{10000, -1000, 500}[i], at, "money:"+kind, "old"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, err := store.GetLedgerEntriesSince(time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CorrectMovement(entries[1], -2000, "new"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CorrectMovement(entries[1], -3000, "stale"); err == nil {
+		t.Fatal("stale edit accepted")
+	}
+	snap, err := store.ExportSnapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := newStatsStore(t)
+	if err := second.ImportSnapshot(snap); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := second.GetLedgerEntriesSince(time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []money.Cents{10000, 8000, 8500} {
+		if rows[i].RunningTotalCents != want || rows[i].SessionID != entries[i].SessionID || rows[i].Date != entries[i].Date {
+			t.Error(rows[i])
+		}
+	}
+	if rows[1].Note != "new" || bankrollLedgerCSVRows(rows)[1][5] != "new" {
+		t.Fatal(rows[1])
 	}
 }

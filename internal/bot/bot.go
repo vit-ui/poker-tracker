@@ -583,6 +583,8 @@ func (b *Bot) handleCallback(cb *tgbotapi.CallbackQuery) {
 	switch {
 	case strings.HasPrefix(data, "help:"):
 		send(b.tg, chatID, helpText(strings.TrimPrefix(data, "help:")))
+	case data == "bankroll":
+		b.bankroll(chatID, "")
 	case data == "pending":
 		b.pendingPage(0, 0, false)
 	case data == "missing_results":
@@ -591,8 +593,7 @@ func (b *Bot) handleCallback(cb *tgbotapi.CallbackQuery) {
 		b.reviewMissingResults(chatID, messageID, strings.TrimPrefix(data, "missing_result:"))
 	case strings.HasPrefix(data, "scan:"):
 		b.handleScanChoice(chatID, messageID, strings.TrimPrefix(data, "scan:"))
-	case strings.HasPrefix(data, "transactions:"):
-		b.handleTransactionsCallback(chatID, messageID, strings.TrimPrefix(data, "transactions:"))
+
 	case strings.HasPrefix(data, "update:check:"):
 		b.handleUpdateAction(chatID, messageID, strings.TrimPrefix(data, "update:check:"), "check")
 	case strings.HasPrefix(data, "update:"):
@@ -638,6 +639,8 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 		b.handleLastSession(chatID)
 	case "pending":
 		b.pendingPage(0, 0, false)
+	case "bankroll":
+		b.bankroll(chatID, msg.CommandArguments())
 	case "stats":
 		b.handleStats(chatID, msg.CommandArguments())
 	case "sheet":
@@ -645,7 +648,7 @@ func (b *Bot) handleCommand(msg *tgbotapi.Message) {
 	case "storage":
 		b.handleStorageCommand(chatID, msg.CommandArguments())
 	case "export":
-		b.handleExportCommand(chatID)
+		b.exportPeriod(chatID, msg.CommandArguments())
 	case "scan":
 		switch strings.TrimSpace(msg.CommandArguments()) {
 		case "":

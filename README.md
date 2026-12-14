@@ -87,6 +87,8 @@ The Bankroll Ledger now includes a Note column. Existing movements have empty no
 
 All buttons expire after five minutes of inactivity. Reports and receipts stay visible. Use /pending for live questions and /scan last for historical results. Check a running import with /scan status. Type start to resume an expired setup choice. Enter cash prizes before subtracting entry costs and exclude all automatic bounties.
 
+Use /bankroll for the current breakdown or /bankroll 2026-11-30 for a closing balance. A month such as 2026-11 also works. Send /deposit, /withdraw or /reward for a prompt, or include a USD amount and optional note of up to 160 characters. /transactions history rewards 10 month shows the latest ten rewards this month. Edit a movement to replace its amount and note after reviewing the balance change. /export week and /export 2026-11-01 2026-11-30 retain original running balances.
+
 Cash sessions appear after **2 minutes 30 seconds without a table-file update**,
 including updates while sitting out. Session-loss warnings and hard stops still
 work immediately, per hand. For satellites and zero-buy-in tournaments, answer

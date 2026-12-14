@@ -64,7 +64,24 @@ func validateNotAbove[T ~int | ~int64 | ~float64](value T, other *T, valueLabel,
 }
 
 func (b *Bot) handleMoneyMovement(chatID int64, args, kind string) {
-	amountCents, err := parsePositiveMoney(args)
+	fields := strings.Fields(args)
+	if len(fields) == 0 {
+		verb := kind
+		if verb == "withdrawal" {
+			verb = "withdraw"
+		}
+		id := b.showMenu(chatID, 0, "Enter the USD amount for this "+kind+" and an optional note (up to 160 characters).", buttons{pair("Cancel", "menu:cancel", "Help", "help:"+verb)})
+		if id != 0 {
+			b.flow, b.field, b.menuMessageID = "menu", "money:"+verb, id
+		}
+		return
+	}
+	note := strings.Join(fields[1:], " ")
+	if len([]rune(note)) > 160 {
+		send(b.tg, chatID, "Use a note of up to 160 characters.")
+		return
+	}
+	amountCents, err := parsePositiveMoney(fields[0])
 	if err != nil {
 		command := kind
 		if kind == "withdrawal" {
@@ -96,7 +113,7 @@ func (b *Bot) handleMoneyMovement(chatID int64, args, kind string) {
 		if client, ok := store.(*sheets.Client); ok {
 			before = client.PendingWrites()
 		}
-		if err := store.AppendLedgerEntry(kind, ledgerAmountCents, now, operationID); err != nil {
+		if err := store.AppendLedgerEntry(kind, ledgerAmountCents, now, operationID, note); err != nil {
 			return storage.OperationResult{Err: err}
 		}
 		bankrollCents, err := store.GetCurrentBankroll()
@@ -227,7 +244,7 @@ func (b *Bot) renderScreen(chatID int64, messageID int, path string) {
 	case "update":
 		b.openUpdateMenu(chatID, messageID, path)
 	case "transactions":
-		b.showTransactions(chatID, messageID, path, "all", statsSince("all", b.now()), true, 0)
+		b.handleTransactionsCommand(chatID, "history")
 	case "root":
 		b.renderRootMenu(chatID, messageID, path)
 	case "setup":
@@ -804,7 +821,7 @@ func (b *Bot) renderInfoMenu(chatID int64, messageID int, path string) {
 
 func (b *Bot) renderMoneyMenu(chatID int64, messageID int, path string) {
 	rows := [][]tgbotapi.InlineKeyboardButton{
-		menuRow("Deposit", "menu:"+path+":deposit"),
+		menuRow("Bankroll breakdown", "bankroll"), menuRow("Deposit", "menu:"+path+":deposit"),
 		menuRow("Withdraw", "menu:"+path+":withdraw"),
 		menuRow("Reward", "menu:"+path+":reward"),
 		menuRow("Transactions", "menu:"+path+":transactions"),
@@ -818,7 +835,7 @@ func (b *Bot) beginMoneyEntry(chatID int64, messageID int, path string) {
 	b.flow = "menu"
 	b.field = path
 	b.menuMessageID = messageID
-	send(b.tg, chatID, fmt.Sprintf("Send the USD amount to %s (as shown on PokerStars, not BRL).", verb))
+	send(b.tg, chatID, fmt.Sprintf("Enter the USD amount to %s, optionally followed by a note (up to 160 characters).", verb))
 }
 
 func (b *Bot) beginValueEntry(chatID int64, messageID int, target string) {
@@ -972,6 +989,9 @@ func (b *Bot) handleMenuReply(chatID int64, text string) {
 	flow := segs[len(segs)-2]
 
 	if flow == "money" {
+		if len(strings.Fields(text)) == 0 {
+			return
+		}
 		kind := key
 		if key == "withdraw" {
 			kind = "withdrawal"
@@ -979,7 +999,11 @@ func (b *Bot) handleMenuReply(chatID int64, text string) {
 		messageID := b.menuMessageID
 		b.reset()
 		b.handleMoneyMovement(chatID, text, kind)
-		b.renderScreen(chatID, messageID, parentPath(target))
+		if parentPath(target) == "money" {
+			b.closeMenu(chatID, messageID)
+		} else {
+			b.renderScreen(chatID, messageID, parentPath(target))
+		}
 		return
 	}
 
