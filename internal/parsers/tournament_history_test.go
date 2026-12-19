@@ -27,6 +27,8 @@ func TestTournamentFinishEvidence(t *testing.T) {
 		{"incomplete candidate", first + finish, 0, -1, -1},
 		{"resumed play in unfinished hand", first + finish + summary + next + "Dealt to AnonHero01 [8s 9d]\n", 0, -1, -1},
 		{"table activity after finish", first + finish + summary + next + summary, 5, 561, -1},
+		{"winner paid", first + "AnonHero01 wins the tournament and receives $11.32 - congratulations!\n" + summary, 1, 1132, -1},
+		{"winner ticket", first + "AnonHero01 wins the tournament and receives $1.00 Step 2 Ticket - congratulations!\n" + summary, 1, -1, -1},
 		{"winner", first + "AnonHero01 wins the tournament - congratulations!\n" + summary, 1, -1, -1},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -102,6 +102,11 @@ work immediately, per hand. For satellites and zero-buy-in tournaments, answer
 the bot's ticket/cash or free/paid question so it can record the entry correctly;
 real knockout bounties are retained.
 
+When a tournament summary is missing, Tracker reads explicit cash prizes from
+the hand history and counts bounties separately. It asks for any missing prize
+or total entry cost. Include re-entries in the cost. If an earlier scan missed
+a bounty, run `/scan` again while the original hand history is available.
+
 ## Updating
 
 **Moving from the former `v5.0` release:** Start the update from your existing

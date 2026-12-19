@@ -20,7 +20,7 @@ type TournamentFinish struct {
 
 var (
 	handFinish    = regexp.MustCompile(`^finished the tournament in ([0-9]+)(?:st|nd|rd|th) place\b(.*)$`)
-	handPayout    = regexp.MustCompile(`^(?:and )?received \$([0-9][0-9,]*(?:\.[0-9]+)?)(?: USD)?\.?$`)
+	handPayout    = regexp.MustCompile(`^(?:(?:and )?received|wins the tournament and receives) \$([0-9][0-9,]*(?:\.[0-9]+)?)(?: USD)?\.?$`)
 	handTotalCost = regexp.MustCompile(`^paid a total of \$([0-9][0-9,]*(?:\.[0-9]+)?)(?: USD)? (?:to enter|in entry fees)\.?$`)
 	handEntry     = regexp.MustCompile(`^\$([0-9][0-9,]*(?:\.[0-9]+)?(?:\+\$?[0-9][0-9,]*(?:\.[0-9]+)?)*) USD\b`)
 )
@@ -29,6 +29,7 @@ func (f *TournamentFinish) readLine(line string) {
 	switch {
 	case strings.HasPrefix(line, "wins the tournament"):
 		f.Position = 1
+		line = strings.TrimSuffix(line, " - congratulations!")
 	default:
 		if match := handFinish.FindStringSubmatch(line); match != nil {
 			f.Position, _ = strconv.Atoi(match[1])

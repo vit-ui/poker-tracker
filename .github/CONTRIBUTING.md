@@ -176,6 +176,11 @@ from the same scan. Evaluate older histories immediately and include
 a payout or total cash entry cost. Test with anonymized fixtures and disposable
 storage for larger private exports.
 
+Keep explicit finish and winner payouts separate from knockout awards. Test
+both `wins $… for eliminating` and `wins the $… bounty for eliminating`, including
+multiple eliminations in one hand. Repeating a scan must preserve the net and
+ledger balance without counting a bounty twice.
+
 ## Storage reset
 
 Exercise reset with disposable SQLite data or the Sheets HTTP test seam.

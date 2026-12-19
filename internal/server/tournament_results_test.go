@@ -33,8 +33,19 @@ func rounderHistory(hands int, terminal string) []byte {
 }
 
 func TestTournamentRecoveryRounderFileAndFolderScan(t *testing.T) {
-	for _, file := range []bool{false, true} {
-		t.Run(map[bool]string{true: "file", false: "folder"}[file], func(t *testing.T) {
+	for _, test := range []struct {
+		name                  string
+		file                  bool
+		awards                string
+		bountyCents, netCents money.Cents
+	}{
+		{"folder", false, "", 0, 451},
+		{"file", true, "", 0, 451},
+		{"progressive", false, "Seat 1: AnonHero01 (5000 in chips, $0.36 bounty)\nAnonHero01 wins $0.18 for eliminating AnonOpponent01 and their own bounty increases by $0.18 to $0.54\n", 18, 469},
+		{"multiple bounties", true, "AnonHero01 wins the $1.11 bounty for eliminating AnonOpponent01\nAnonHero01 wins the $9.66 bounty for eliminating AnonOpponent02\nAnonHero01 wins the $1.11 bounty for eliminating AnonOpponent03\nAnonOpponent04 wins the $0.30 bounty for eliminating AnonHero01\n", 1188, 1639},
+		{"opponent bounty", false, "AnonOpponent01 wins the $0.32 bounty for eliminating AnonHero01\n", 0, 451},
+	} {
+		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()
 			store, err := sqlitestore.NewStore(filepath.Join(root, "tracker.db"))
 			if err != nil {
@@ -44,10 +55,10 @@ func TestTournamentRecoveryRounderFileAndFolderScan(t *testing.T) {
 			alerts := make(chan string, 10)
 			worker, link, stop := runRecoveredWorkerWithAlerts(t, store, filepath.Join(root, "config.json"), 150*time.Second, alerts)
 			defer stop()
-			history := rounderHistory(174, "AnonHero01 finished the tournament in 5th place and received $5.61.\n")
+			history := rounderHistory(174, test.awards+"AnonHero01 finished the tournament in 5th place and received $5.61.\n")
 			scan := func() string {
 				reply := make(chan storage.OperationResult, 1)
-				if file {
+				if test.file {
 					worker.Operations <- storage.Operation{ScanPath: "rounder.txt", Reply: reply}
 					cmd := <-link.Commands
 					if cmd.Kind != transport.CommandScanFile {
@@ -75,7 +86,11 @@ func TestTournamentRecoveryRounderFileAndFolderScan(t *testing.T) {
 			}
 			path := filepath.Join(filepath.Dir(worker.configPath), "pending_tournaments.json")
 			pending, err := config.LoadPendingTournaments(path)
-			if err != nil || len(pending) != 1 || pending[0].QuietUntil != nil || !pending[0].Historical || pending[0].Recovery.TotalCostCents != nil || *pending[0].Recovery.PayoutCents != 561 {
+			if err != nil || len(pending) != 1 || pending[0].QuietUntil != nil || !pending[0].Historical || pending[0].Recovery == nil {
+				t.Fatalf("pending = %+v, %v", pending, err)
+			}
+			finish := pending[0].Recovery
+			if finish.TotalCostCents != nil || finish.PayoutCents == nil || *finish.PayoutCents != 561 || pending[0].BountyCents == nil || *pending[0].BountyCents != test.bountyCents {
 				t.Fatalf("pending = %+v, %v", pending, err)
 			}
 			if _, found, err := store.GetTournamentByID(rounderID); found || err != nil {
@@ -84,8 +99,8 @@ func TestTournamentRecoveryRounderFileAndFolderScan(t *testing.T) {
 			answer := storage.TournamentAnswer{TournamentID: rounderID, HandID: pending[0].Recovery.HandID, Reason: config.PendingMissingResult, TotalCostCents: 110}
 			reply := make(chan storage.OperationResult, 1)
 			worker.Operations <- storage.Operation{TournamentAnswer: &answer, Reply: reply}
-			if got := <-reply; got.Err != nil || !got.Found || got.NetCents != 451 {
-				t.Fatalf("confirmation = %+v, want +$4.51", got)
+			if got := <-reply; got.Err != nil || !got.Found || got.NetCents != test.netCents || got.BountyCents != test.bountyCents {
+				t.Fatalf("confirmation = %+v, want %s", got, test.netCents)
 			}
 			if report := scan(); strings.Contains(report, storage.ScanReviewLabel) {
 				t.Fatalf("repeat scan asked about verified result: %s", report)
@@ -96,11 +111,11 @@ func TestTournamentRecoveryRounderFileAndFolderScan(t *testing.T) {
 			default:
 			}
 			got, found, err := store.GetTournamentByID(rounderID)
-			if err != nil || !found || got.FinishPos != 5 || got.TotalPlayers != 0 || got.Hands == nil || *got.Hands != 174 || got.ResultSource != parsers.TournamentSourceConfirmed {
+			if err != nil || !found || got.FinishPos != 5 || strings.HasSuffix(got.Type, parsers.KnockoutSuffix) != (test.awards != "") || got.TotalPlayers != 0 || got.Hands == nil || *got.Hands != 174 || got.ResultSource != parsers.TournamentSourceConfirmed {
 				t.Fatalf("tournament = %+v, found %v, err %v", got, found, err)
 			}
 			rows, err := store.GetLedgerEntriesSince(time.Time{})
-			if err != nil || len(rows) != 1 || rows[0].AmountCents != 451 || rows[0].RunningTotalCents != 451 {
+			if err != nil || len(rows) != 1 || rows[0].AmountCents != test.netCents || rows[0].RunningTotalCents != test.netCents {
 				t.Fatalf("ledger = %+v, %v", rows, err)
 			}
 		})

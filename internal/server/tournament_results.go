@@ -107,9 +107,6 @@ func (r *tournamentResults) history(stats parsers.TournamentHandStats, activity 
 	}
 
 	finish := *stats.Finish
-	if stats.IsKnockout && finish.PayoutCents != nil && *finish.PayoutCents != 0 {
-		finish.PayoutCents = nil
-	}
 	t := parsers.Tournament{
 		Date: stats.Date, TournamentID: id, Type: "mtt", FinishPos: finish.Position,
 		ResultSource: parsers.TournamentSourceHistory, ResultHandID: finish.HandID,

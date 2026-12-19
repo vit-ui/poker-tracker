@@ -5,6 +5,8 @@ entries below use the version labels in effect when those changes shipped.
 
 ## Unreleased
 
+- Recover explicit tournament payouts, including first-place and knockout prizes, and count bounties reported as `wins the $… bounty for eliminating`.
+
 - Expand /help with categories, complete argument guidance and contextual help buttons.
 
 - Add /limits, /version, configuration and collection details, manual lock buttons and notification previews.

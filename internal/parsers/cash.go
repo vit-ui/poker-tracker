@@ -199,6 +199,7 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 	uncalledPrefix := "Uncalled bet ("
 	uncalledSuffix := ") returned to " + screenName
 	bountyWinPrefix := screenName + " wins $"
+	bountyAwardPrefix := screenName + " wins the $"
 	const bountySeatMarker = " bounty)"
 
 	var amountErr error
@@ -347,8 +348,13 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 			case strings.HasPrefix(line, "Seat ") && strings.Contains(line, bountySeatMarker):
 				aggregate.isKnockout = true
 
-			case strings.HasPrefix(line, bountyWinPrefix):
-				if amtCents, ok := parseAmount(line[len(bountyWinPrefix):]); ok {
+			case strings.HasPrefix(line, bountyWinPrefix), aggregate.isTournament && strings.Contains(line, " bounty for eliminating "):
+				aggregate.isKnockout = true
+				if !strings.HasPrefix(line, bountyWinPrefix) && !strings.HasPrefix(line, bountyAwardPrefix) {
+					break
+				}
+				_, award, _ := strings.Cut(line[len(screenName):], "$")
+				if amtCents, ok := parseAmount(award); ok {
 					add(&aggregate.bountyCents, amtCents)
 				}
 
