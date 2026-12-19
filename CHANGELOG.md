@@ -64,6 +64,14 @@ entries below use the version labels in effect when those changes shipped.
 - Support custom Linux service paths with spaces and systemd special characters.
   Preserve the Google service-account key during silent Windows uninstall.
 
+## [6.0.1](https://github.com/vit-ui/poker-tracker/compare/v6.0.0...v6.0.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* recover regular MTT results from continuous hand histories ([fa5cdc0](https://github.com/vit-ui/poker-tracker/commit/fa5cdc0533f0f382e2b803d70f4e6b679b862e61))
+* recover tournament prizes and missed knockout bounties ([dc1a87b](https://github.com/vit-ui/poker-tracker/commit/dc1a87b81c51c0179b6f6a954d1beeee4f40c954))
+
 ## [6.0.0](https://github.com/vit-ui/poker-tracker/compare/v5.1.2...v6.0.0) (2026-12-14)
 
 
