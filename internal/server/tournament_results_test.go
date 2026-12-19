@@ -347,3 +347,50 @@ func TestConfirmedKnockoutReceipt(t *testing.T) {
 		t.Fatal(rows, err)
 	}
 }
+
+func TestMTTReentryReplacesEarlierBust(t *testing.T) {
+	const hand = "PokerStars Hand #%d: Tournament #9900000200, $0.98+$0.12 USD Hold'em No Limit - Level I (50/100) - 2025/02/10 22:00:00 ET\nTable '9900000200 7' 8-max Seat #2 is the button\nSeat 1: AnonHero01 (5000 in chips)\nDealt to AnonHero01 [As Ad]\nAnonHero01: calls 5000 and is all-in\nAnonHero01 finished the tournament%s\n*** SUMMARY ***\n"
+	const summary = "PokerStars Tournament #9900000200, No Limit Hold'em\nBuy-In: $0.98/$0.12 USD\n286 players\nTournament started 2025/02/10 21:00:00 ET\n"
+	history := transport.Upload{Type: "cash", FileID: "scan/hands.txt", Import: true, ScreenName: "AnonHero01", Bytes: []byte(fmt.Sprintf(hand, 9900000201, "") + fmt.Sprintf(hand, 9900000202, " in 114th place"))}
+	early := transport.Upload{Type: "tournament", FileID: "scan/summary.txt", Import: true, ScreenName: "AnonHero01", Bytes: []byte(summary + "  173: AnonHero01 (Brazil), \nYou finished the tournament (eliminated at hand #9900000201).\n")}
+	final := early
+	final.Bytes = []byte(summary + "  114: AnonHero01 [2] (Brazil), $3.00 (1%)\nYou made 1 re-entries for a total of $1.10.\nYou finished in 114th place (eliminated at hand #9900000202).\n")
+	for _, tc := range []struct {
+		name    string
+		uploads []transport.Upload
+	}{
+		{"history only", []transport.Upload{history}},
+		{"history first", []transport.Upload{history, early}},
+		{"summary first", []transport.Upload{early, history}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			store, err := sqlitestore.NewStore(filepath.Join(root, "tracker.db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			alerts := make(chan string, 10)
+			_, link, stop := runRecoveredWorkerWithAlerts(t, store, filepath.Join(root, "config.json"), time.Second, alerts)
+			defer stop()
+			for _, batch := range [][]transport.Upload{tc.uploads, {early}, {history, early}} {
+				if report := feedImport(t, link, alerts, batch...); strings.Contains(report, storage.ScanReviewLabel) {
+					t.Fatal(report)
+				}
+				got, ok, err := store.GetTournamentByID(rounderID)
+				if err != nil || !ok || got.ResultSource != parsers.TournamentSourceHistory || got.FinishPos != 114 || got.BuyInCents != 220 || got.NetCents != -220 {
+					t.Fatalf("tournament %+v, found %v, err %v", got, ok, err)
+				}
+			}
+			feedImport(t, link, alerts, final)
+			got, ok, err := store.GetTournamentByID(rounderID)
+			if err != nil || !ok || got.ResultSource != parsers.TournamentSourceSummary || got.NetCents != 80 {
+				t.Fatalf("updated summary %+v, found %v, err %v", got, ok, err)
+			}
+			rows, err := store.GetLedgerEntriesSince(time.Time{})
+			if err != nil || len(rows) != 1 || rows[0].RunningTotalCents != 80 {
+				t.Fatalf("ledger %+v, err %v", rows, err)
+			}
+		})
+	}
+}

@@ -145,7 +145,7 @@ Examples
 /games mtt 10 buyin 1.10
 /games id 123456789
 
-Use numbered buttons to inspect a game, Previous and Next to browse and Back to list to return. Edit result is available for manually confirmed results. Enter cash prize and total cost, excluding bounties. Review the balance change before confirming.
+Use numbered buttons to inspect a game, Previous and Next to browse and Back to list to return. Edit result is available for results recovered from hand history, including automatic entries. Enter cash prize and total cost, excluding bounties. Review the balance change before confirming.
 Related · /stats /pending`,
 	"pending": `Live tournament questions
 

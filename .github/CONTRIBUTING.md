@@ -170,8 +170,10 @@ answer and link to confirmations for missing results recovered from hand history
 ## Hand-history scans
 
 Keep export grouping on the server. The collector streams a requested file
-without parsing it. Give official summaries priority over recovery candidates
-from the same scan. Evaluate older histories immediately and include
+without parsing it. Give complete official summaries priority. Check both file
+orders when a summary only covers an earlier bust. A later hand history can
+show a re-entry, higher total cost and better finish. Evaluate older histories
+immediately and include
 **Review missing results** in the final report when the player needs to confirm
 a payout or total cash entry cost. Test with anonymized fixtures and disposable
 storage for larger private exports.
@@ -180,6 +182,12 @@ Keep explicit finish and winner payouts separate from knockout awards. Test
 both `wins $… for eliminating` and `wins the $… bounty for eliminating`, including
 multiple eliminations in one hand. Repeating a scan must preserve the net and
 ledger balance without counting a bounty twice.
+
+Check stack continuity across hands including forced bets, raises and returned
+bets. Count a re-entry only after the player resumes play following a completed
+elimination. Keep uncertain histories in review. The $1.40+$0.10 USD structure
+has appeared in Power Path satellites without a ticket marker in the hands.
+Test that price alone cannot trigger an automatic charge in that case.
 
 ## Storage reset
 

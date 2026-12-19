@@ -464,7 +464,7 @@ func (b *Bot) gamePage(chat int64, id int, games []game, index int, detail bool)
 		if balanceCents, err := b.store.GetCurrentBankroll(); err == nil {
 			text += "\nCurrent bankroll · $" + balanceCents.String()
 		}
-		if t := games[index].tournament; t != nil && t.ResultSource == parsers.TournamentSourceConfirmed {
+		if t := games[index].tournament; t != nil && t.Recovered() {
 			rows = append(rows, menuRow("Edit result", "edit"))
 		}
 		if len(games) > 1 {

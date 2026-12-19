@@ -113,6 +113,7 @@ type cashAgg struct {
 	lastPlayedHandID string
 	lastActivity     time.Time
 	finish           TournamentFinish
+	sequence         tournamentSequence
 	spinAndGo        bool
 }
 
@@ -180,6 +181,8 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 		handAt             time.Time
 		handActive         bool
 		handHasSummary     bool
+		stack              money.Cents
+		tableKnown         bool
 		finish             TournamentFinish
 		sawUnfinishedCash  bool
 		inPreflop          bool
@@ -201,6 +204,7 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 	bountyWinPrefix := screenName + " wins $"
 	bountyAwardPrefix := screenName + " wins the $"
 	const bountySeatMarker = " bounty)"
+	seatMarker := ": " + screenName + " ("
 
 	var amountErr error
 	add := func(targetCents *money.Cents, valueCents money.Cents) {
@@ -224,19 +228,15 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 			playerDealt = false
 			sawUnfinishedCash = true
 		}
-		if aggregate.isTournament {
-			if playerDealt {
-				aggregate.lastPlayedHandID = finish.HandID
-				aggregate.finish = TournamentFinish{}
-			}
-			if handHasSummary && finish.Position > 0 {
-				aggregate.finish = finish
-			}
-		}
 		if playerDealt {
 			handNetCents, err := money.Add(handCollectedCents, handUncalledCents)
 			if err == nil {
 				handNetCents, err = money.Subtract(handNetCents, handInvestedCents)
+			}
+			if aggregate.isTournament && err == nil {
+				err = aggregate.sequence.observe(stack, handNetCents, handHasSummary && tableKnown, aggregate.finish, finish)
+				aggregate.lastPlayedHandID = finish.HandID
+				aggregate.finish = TournamentFinish{}
 			}
 			hand := CashHand{ID: handID, At: handAt, NetCents: handNetCents, RakeCents: handRakeCents, BigBlindCents: aggregate.bigBlindCents, VPIP: playerVPIP, PFR: playerPFR}
 			if err == nil {
@@ -250,6 +250,15 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 			}
 		}
 
+		if aggregate.isTournament && handHasSummary && (finish.Position > 0 || finish.eliminated) {
+			if !playerDealt {
+				aggregate.sequence.review = true
+			}
+			finish.ReEntries = aggregate.sequence.reEntries
+			aggregate.finish = finish
+		}
+		stack = 0
+		tableKnown = false
 		handActive = false
 		handHasSummary = false
 		finish = TournamentFinish{}
@@ -300,6 +309,7 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 						aggregate.lastActivity = finish.At
 					}
 					finish.EntryCents = tournamentEntry(line)
+					aggregate.sequence.readHeader(line, finish.EntryCents)
 				} else {
 					if details != nil {
 						handID = extractHandID(line)
@@ -345,8 +355,19 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 			case strings.HasPrefix(line, dealtPrefix):
 				playerDealt = true
 
-			case strings.HasPrefix(line, "Seat ") && strings.Contains(line, bountySeatMarker):
-				aggregate.isKnockout = true
+			case aggregate.isTournament && strings.HasPrefix(line, "Table '"):
+				tableKnown = strings.Contains(line, "-max ")
+				if strings.Contains(line, " 3-max ") || strings.Contains(line, " 2-max ") {
+					aggregate.sequence.review = true
+				}
+
+			case aggregate.isTournament && strings.HasPrefix(line, "Seat ") && !handHasSummary:
+				if strings.Contains(line, bountySeatMarker) {
+					aggregate.isKnockout = true
+				}
+				if _, tail, found := strings.Cut(line, seatMarker); found {
+					stack, _ = parseLeadingAmount(tail)
+				}
 
 			case strings.HasPrefix(line, bountyWinPrefix), aggregate.isTournament && strings.Contains(line, " bounty for eliminating "):
 				aggregate.isKnockout = true
@@ -377,11 +398,24 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 
 			case strings.HasPrefix(line, actionPrefix+"posts "):
 				rest := line[len(actionPrefix+"posts "):]
-				dollarIdx := strings.Index(rest, "$")
-				if dollarIdx >= 0 {
-					if amtCents, ok := parseAmount(rest[dollarIdx+1:]); ok {
-						add(&handInvestedCents, amtCents)
-						add(&streetTotalCents, amtCents)
+				_, amount, hasDollar := strings.Cut(rest, "$")
+				ante := false
+				if aggregate.isTournament && !hasDollar {
+					amount, ante = strings.CutPrefix(rest, "the ante ")
+					if !ante {
+						amount = strings.TrimPrefix(strings.TrimPrefix(rest, "small blind "), "big blind ")
+					}
+					if len(amount) == 0 || amount[0] < '0' || amount[0] > '9' {
+						aggregate.sequence.review = true
+						break
+					}
+				} else if !hasDollar {
+					break
+				}
+				if value, ok := parseAmount(amount); ok {
+					add(&handInvestedCents, value)
+					if !ante {
+						add(&streetTotalCents, value)
 					}
 				}
 
@@ -468,7 +502,11 @@ func parseCash(in io.Reader, path, screenName string, base cashAgg, startOffset 
 		}
 		var result *TournamentFinish
 		if aggregate.finish.Position > 0 && !aggregate.finish.At.IsZero() {
-			result = &aggregate.finish
+			finish := aggregate.finish
+			if err := aggregate.sequence.resolve(&finish, aggregate.spinAndGo); err != nil {
+				return nil, nil, nil, fmt.Errorf("calculating tournament entry cost: %w", err)
+			}
+			result = &finish
 		}
 		stats := &TournamentHandStats{
 			TournamentID: aggregate.tournamentID, LastPlayedHandID: aggregate.lastPlayedHandID, LastActivity: aggregate.lastActivity, Date: aggregate.tournamentDate,

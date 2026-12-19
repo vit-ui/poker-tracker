@@ -287,6 +287,7 @@ func (b *Bot) editRecord(chat int64, m *storage.LedgerEntry, t *storage.Tourname
 				return
 			}
 			changed = t.Tournament
+			changed.ResultSource = parsers.TournamentSourceConfirmed
 			changed.BuyInCents = costCents
 			changed.NetCents = amountCents - costCents
 			beforeCents = t.NetCents
@@ -328,7 +329,7 @@ func (b *Bot) editRecord(chat int64, m *storage.LedgerEntry, t *storage.Tourname
 					return storage.OperationResult{Err: store.CorrectMovement(*m, afterCents, note)}
 				}
 				current, found, e := store.GetTournamentByID(t.TournamentID)
-				if e != nil || !found || current.ResultSource != parsers.TournamentSourceConfirmed || current.ResultHandID != t.ResultHandID || current.NetCents != t.NetCents || current.BuyInCents != t.BuyInCents {
+				if e != nil || !found || !current.Recovered() || current.ResultSource != t.ResultSource || current.ResultHandID != t.ResultHandID || current.NetCents != t.NetCents || current.BuyInCents != t.BuyInCents {
 					return storage.OperationResult{Err: fmt.Errorf("refresh the tournament and try again")}
 				}
 				_, e = store.AppendTournament(changed)

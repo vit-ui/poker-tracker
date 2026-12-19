@@ -5,6 +5,8 @@ entries below use the version labels in effect when those changes shipped.
 
 ## Unreleased
 
+- Automatically recover regular MTT results from continuous hand histories, include observed re-entries, correct earlier busts and allow edits through /games.
+
 - Recover explicit tournament payouts, including first-place and knockout prizes, and count bounties reported as `wins the $… bounty for eliminating`.
 
 - Expand /help with categories, complete argument guidance and contextual help buttons.

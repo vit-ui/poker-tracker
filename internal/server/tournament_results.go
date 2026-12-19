@@ -88,17 +88,34 @@ func (r *tournamentResults) invalidateFinish(stats parsers.TournamentHandStats) 
 	return nil
 }
 
-func (r *tournamentResults) history(stats parsers.TournamentHandStats, activity time.Time, historical bool) (posted, review bool, err error) {
-	id := stats.TournamentID
+func historyTournament(stats parsers.TournamentHandStats) parsers.Tournament {
 	if stats.Date.IsZero() {
 		stats.Date = stats.Finish.At
 	}
+	finish := stats.Finish
+	t := parsers.Tournament{
+		Date: stats.Date, TournamentID: stats.TournamentID, Type: "mtt", FinishPos: finish.Position, ReEntries: finish.ReEntries,
+		ResultSource: parsers.TournamentSourceHistory, ResultHandID: finish.HandID,
+	}
+	if stats.SpinAndGo {
+		t.Type = "spingo"
+	}
+	if finish.TotalCostCents != nil {
+		t.BuyInCents = *finish.TotalCostCents
+	}
+	return t
+}
+
+func (r *tournamentResults) history(stats parsers.TournamentHandStats, activity time.Time, historical bool) (posted, review bool, err error) {
+	id := stats.TournamentID
+	finish := *stats.Finish
+	t := historyTournament(stats)
 	if historical {
 		recorded, found, err := r.server.store.GetTournamentByID(id)
 		if err != nil {
 			return false, false, err
 		}
-		if found {
+		if found && !laterReentry(recorded, t) {
 			if !recorded.Recovered() {
 				return false, false, r.removeRecovery(id)
 			}
@@ -106,14 +123,6 @@ func (r *tournamentResults) history(stats parsers.TournamentHandStats, activity 
 		}
 	}
 
-	finish := *stats.Finish
-	t := parsers.Tournament{
-		Date: stats.Date, TournamentID: id, Type: "mtt", FinishPos: finish.Position,
-		ResultSource: parsers.TournamentSourceHistory, ResultHandID: finish.HandID,
-	}
-	if stats.SpinAndGo {
-		t.Type = "spingo"
-	}
 	now := time.Now()
 	entry := config.PendingTournament{
 		BountyCents: &stats.BountyCents, Tournament: t, Reason: config.PendingMissingResult, Recovery: &finish, FirstQueuedAt: now, Historical: historical,
@@ -157,6 +166,12 @@ func (r *tournamentResults) history(stats parsers.TournamentHandStats, activity 
 	}
 	r.arm(entry)
 	return false, historical && (finish.TotalCostCents == nil || finish.PayoutCents == nil), nil
+}
+
+func laterReentry(summary, history parsers.Tournament) bool {
+	return summary.ResultSource != parsers.TournamentSourceConfirmed && !summary.LikelySatellite && summary.BuyInCents > 0 &&
+		history.ReEntries > 0 && history.BuyInCents > summary.BuyInCents &&
+		history.FinishPos < summary.FinishPos && compareHandIDs(history.ResultHandID, summary.ResultHandID) > 0
 }
 
 func compareHandIDs(a, b string) int {
@@ -204,7 +219,7 @@ func (r *tournamentResults) finish(entry config.PendingTournament) (posted, revi
 	if err != nil {
 		return false, false, err
 	}
-	if found && (!recorded.Recovered() || compareHandIDs(t.ResultHandID, recorded.ResultHandID) <= 0) {
+	if found && !laterReentry(recorded, t) && (recorded.ResultSource != parsers.TournamentSourceHistory || compareHandIDs(t.ResultHandID, recorded.ResultHandID) <= 0) {
 		return false, false, r.removeRecovery(t.TournamentID)
 	}
 	finish := entry.Recovery
@@ -244,9 +259,6 @@ func (r *tournamentResults) official(t parsers.Tournament, historical bool) (pos
 		return false, false, err
 	}
 	id := t.TournamentID
-	if err := r.removeRecovery(id); err != nil {
-		return false, false, err
-	}
 	recorded, found, duplicate, err := r.inspectOfficial(t, historical)
 	var reason string
 	switch {
@@ -287,6 +299,20 @@ func (r *tournamentResults) inspectOfficial(t parsers.Tournament, historical boo
 	if err != nil {
 		return recorded, found, false, err
 	}
+	if t.ResultHandID != "" && !t.LikelySatellite && t.BuyInCents > 0 {
+		if found && recorded.Recovered() && recorded.FinishPos < t.FinishPos && compareHandIDs(recorded.ResultHandID, t.ResultHandID) > 0 {
+			return recorded, true, true, nil
+		}
+		for _, entry := range pending {
+			if entry.Tournament.TournamentID == t.TournamentID && entry.Recovery != nil && laterReentry(t, entry.Tournament) {
+				return recorded, found, true, nil
+			}
+		}
+	}
+	if err := r.removeRecovery(t.TournamentID); err != nil {
+		return recorded, found, false, err
+	}
+	pending = slices.DeleteFunc(pending, func(e config.PendingTournament) bool { return e.Recovery != nil })
 	duplicate, refresh := isDuplicateTournament(t, pending, recorded, found)
 	if refresh >= 0 && !historical {
 		err = r.update(t.TournamentID, func(entry *config.PendingTournament) bool {

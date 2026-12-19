@@ -102,6 +102,14 @@ func parseTournamentSummary(data []byte, screenName string) (Tournament, error) 
 			}
 			beforeBuyIn = true
 
+		case strings.HasPrefix(line, "You finished the tournament (eliminated at hand #"):
+			_, tail, _ := strings.Cut(line, "hand #")
+			if id, _, ok := strings.Cut(tail, ")"); ok {
+				if _, err := strconv.ParseUint(id, 10, 64); err == nil {
+					t.ResultHandID = id
+				}
+			}
+
 		case strings.HasSuffix(line, " players"):
 			if n, err := strconv.Atoi(strings.TrimSuffix(line, " players")); err == nil {
 				playerCount = n

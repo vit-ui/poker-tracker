@@ -120,7 +120,7 @@ func (s *fileScan) record(results *tournamentResults, parsed scanResult) {
 
 type tournamentScan struct {
 	candidates map[string]parsers.TournamentHandStats
-	summaries  map[string]bool
+	summaries  map[string]parsers.Tournament
 }
 
 func (s *tournamentScan) record(store storage.Store, tally *storage.ScanTally, parsed scanResult) error {
@@ -139,10 +139,10 @@ func (s *tournamentScan) record(store storage.Store, tally *storage.ScanTally, p
 
 func (s *tournamentScan) summary(results *tournamentResults, tally *storage.ScanTally, t parsers.Tournament) error {
 	if s.summaries == nil {
-		s.summaries = make(map[string]bool)
+		s.summaries = make(map[string]parsers.Tournament)
 	}
 	if validateOfficialSummary(t) == nil {
-		s.summaries[t.TournamentID] = true
+		s.summaries[t.TournamentID] = t
 	}
 	posted, skipped, err := results.official(t, true)
 	switch {
@@ -158,10 +158,14 @@ func (s *tournamentScan) summary(results *tournamentResults, tally *storage.Scan
 
 func (s *tournamentScan) finish(results *tournamentResults, tally *storage.ScanTally) error {
 	ids := make([]string, 0, len(s.candidates))
-	for id := range s.candidates {
-		if !s.summaries[id] && s.candidates[id].Finish != nil {
-			ids = append(ids, id)
+	for id, stats := range s.candidates {
+		if stats.Finish == nil {
+			continue
 		}
+		if summary, ok := s.summaries[id]; ok && !laterReentry(summary, historyTournament(stats)) {
+			continue
+		}
+		ids = append(ids, id)
 	}
 	slices.SortFunc(ids, func(a, b string) int {
 		if order := s.candidates[a].Finish.At.Compare(s.candidates[b].Finish.At); order != 0 {
@@ -181,7 +185,9 @@ func (s *tournamentScan) finish(results *tournamentResults, tally *storage.ScanT
 			tally.Failed++
 			combined = errors.Join(combined, err)
 		case posted:
-			tally.Tournaments++
+			if _, counted := s.summaries[id]; !counted {
+				tally.Tournaments++
+			}
 		case review:
 			tally.MissingResults++
 		}
